@@ -6,7 +6,7 @@
 
     <groupId>eu.isygo-it.services</groupId>
     <artifactId>wams-root-aggregator</artifactId>
-    <version>WS-1.0.260928-T1052</version>
+    <version>WS-1.0.261007-T1703</version>
     <packaging>pom</packaging>
 
     <name>Wams - Root Aggregator</name>
