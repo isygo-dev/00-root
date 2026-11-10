@@ -1,0 +1,134 @@
+# Données d’entrée du service de planification des emplois du temps
+
+## Résultat de l’analyse de `01-pilot-jpa`
+
+Le modèle actuel couvre une partie importante des données de référence et de l’emploi du temps déjà planifié : établissement, année scolaire, périodes académiques, niveaux, classes, élèves, matières et volumes horaires par niveau, enseignants, salles et créneaux d’emploi du temps. La phase 1.1 ajoute les entités de configuration hebdomadaire et d’exceptions datées décrites plus bas; la compilation du module JPA est réussie.
+
+Il ne couvre cependant pas encore toutes les données nécessaires pour **générer** un emploi du temps : grille hebdomadaire commune et pauses, règles de séances (nombre et durée), affectations enseignant-classe-matière, disponibilités et limites de charge des enseignants, groupes pédagogiques et leurs membres, ni contraintes/objectifs de planification. Plusieurs champs existants sont proches mais insuffisants : `InstitutionProfile.openingHours` est une chaîne, `SubjectForLevel.weeklyHours` est un nombre entier au niveau, `Staff.workSchedule` est une chaîne, et `TimeTableSlot` décrit un créneau déjà affecté plutôt qu’une demande à planifier.
+
+La colonne **Référence (`01-pilot-jpa`)** indique le modèle existant et la couverture réelle. `Absente` signifie qu’aucun champ métier dédié n’a été identifié dans les entités examinées. `Partielle` signifie qu’un champ connexe existe, mais ne porte pas la sémantique ou la précision requise.
+
+| Objet | Champ | Req. | Type / valeurs | Exemple | Référence (`01-pilot-jpa`) | Règle / utilité |
+|---|---|:---:|---|---|---|---|
+| **META — demande Plan** | `meta.clientRef` | R | String | `school-2026-27-run-01` | Absente — identifiant de requête Plan, pas une entité métier pilote | Clé d’idempotence. Le `jobId` est attribué par Plan, pas fourni par l’appelant. |
+| | `meta.domainName` | R | String | `school-timetable` | Absente — champ de `PlanningMeta` côté Plan | Routage / identification du domaine. |
+| | `meta.version` | R | String, valeur `2.0` | `2.0` | Absente — contrat de requête Plan | La version acceptée par l’implémentation Plan est `"2.0"`. |
+| | `meta.locale` | O | Code BCP 47 | `fr-TN` | Partielle — `InstitutionProfile.defaultLanguage` | Indication de langue pour l’affichage. |
+| | `meta.timezone` | R | Identifiant IANA | `Africa/Tunis` | `TimeTableConfiguration.timeZone` (ajouté), avec valeurs de référence dans `InstitutionProfile.timezone` / `SchoolSite.timeZone` | Référentiel de temps local; choisir la source de vérité (site ou établissement). |
+| **ÉTABLISSEMENT** | `institution.id` | R | Identifiant métier | `ECOLE_001` | `Institution.id`, `Institution.code` | Utilisé pour la traçabilité et le périmètre de la planification. |
+| | `institution.name` | O | String | `Collège Jean Moulin` | `Institution.institutionProfile.displayName` / `legalName` | Affichage. |
+| | `institution.timezone` | R | Identifiant IANA | `Africa/Tunis` | Partielle — `InstitutionProfile.timezone`, `SchoolSite.timeZone` | À harmoniser avec `meta.timezone`. |
+| **PÉRIODE DE PLANIFICATION** | `planningPeriod.schoolYearId` | R | Référence | `SY2026` | `SchoolYear.code` | Identifie l’année scolaire visée. |
+| | `planningPeriod.startDate` / `endDate` | R | Date ISO 8601 | `2026-09-01` / `2027-06-30` | `SchoolYear.startDate` / `endDate` | Bornes de validité de l’emploi du temps. |
+| | `planningPeriod.academicPeriodId` | O | Référence | `TERM_1` | `AcademicPeriod.code`, dates et lien `schoolYear` | Permet de planifier un trimestre/semestre si nécessaire. |
+| | `planningPeriod.exceptions` | O | Liste de dates/plages | `{ "date":"2026-11-11", "type":"holiday" }` | `SchoolCalendarException` (ajouté); `CalendarEvent` reste un calendrier d’événements généraux | Jours fériés, fermetures ou journées atypiques à exclure ou traiter séparément. |
+| **SEMAINE TYPE / GRILLE** | `configuration` | R | Une configuration par année scolaire et site | `SY2026` + `SITE_01` (ou site absent pour la configuration globale) | `TimeTableConfiguration` (ajouté), unicité tenant + année + portée du site | Une configuration globale sans site est aussi limitée à une par année scolaire. |
+| | `weekPatternId` | C | String | `A` | `TimeTableDaySchedule.weekPattern` (défaut `DEFAULT`) | Nécessaire pour une alternance A/B; sinon une grille hebdomadaire suffit. |
+| | `slotDurationMinutes` | R | Entier positif | `55` | `TimeTableConfiguration.slotDurationMinutes` (ajouté) | Durée de base de génération des créneaux. |
+| | `days` | R | Liste des 7 jours sans date | `sunday`…`saturday` | `TimeTableDaySchedule.dayOfWeek`, sans champ date; ordre exposé par `getDayOrder()` | Configurer les jours récurrents du dimanche au samedi; fermer un jour avec `active=false`. |
+| | `breaks` | O | Liste de plages par jour | `12:00–13:30` | `TimeTableDaySchedule.breaks` / `TimeTableBreak` (ajoutés) | Pauses récurrentes sans date; empêche de placer des cours pendant ces plages. |
+| **JOUR TYPE** | `dayOfWeek` | R | Enum `DayOfWeek` | `SUNDAY` | `TimeTableDaySchedule.dayOfWeek` (ajouté) | Une entrée par jour du dimanche au samedi; aucune date n’est stockée dans la semaine type. |
+| | `active` | R | Boolean | `true` | `TimeTableDaySchedule.active` (ajouté) | Un jour fermé est conservé avec `active=false` et sans horaires ni pauses. |
+| | `startTime` / `endTime` | C | Heure locale `HH:mm` | `08:00` / `17:00` | `TimeTableDaySchedule.startTime` / `endTime` (ajoutés) | Obligatoires si le jour est actif; fin strictement après début. |
+| | `breaks` | O | Liste de plages/type | `[{ "startTime":"12:00", "endTime":"13:30", "type":"LUNCH" }]` | `TimeTableDaySchedule.breaks` / `TimeTableBreak` (ajoutés) | Pauses sans date, contenues dans les horaires du jour et non chevauchantes. |
+| **CRÉNEAU** | `id` | R | String stable | `MON_01` | Partielle — `TimeTableSlot.id` existe pour les séances enregistrées, pas pour un catalogue de créneaux disponibles | Identifiant réutilisé par les affectations et disponibilités. |
+| | `day` | R | Enum | `sunday` | `TimeTableDaySchedule.dayOfWeek` / `TimeTableSlot.dayOfWeek` | Jour de la semaine; ordre conventionnel du dimanche au samedi. |
+| | `startTime` / `endTime` | R | Heure locale `HH:mm` | `08:00` / `08:55` | `TimeTableSlot.startTime` / `endTime` | Créneau de l’emploi du temps; doit être positif et hors pauses. |
+| | `weekPatternId` | C | String | `A` | `TimeTableDaySchedule.weekPattern` (ajouté) | Requis pour distinguer les grilles alternées. |
+| | `period` | O | Enum | `morning` / `afternoon` | Absente | Permet des préférences ou contraintes de période. |
+| **NIVEAU** | `id` | R | String | `6e` | `SchoolLevel.code` | Identifiant métier stable. |
+| | `name` | O | String | `Sixième` | `SchoolLevel.name` | Affichage. |
+| | `cycle` | O | Enum / String | `college` | `SchoolLevel.cycle` | Règles communes par cycle. |
+| | `order` | O | Entier | `1` | `SchoolLevel.orderIndex` | Tri et affichage. |
+| **CLASSE / COHORTE** | `id` | R | String | `6A` | `SchoolClass.code` | Identifiant métier stable. |
+| | `name` | R | String | `Sixième A` | `SchoolClass.name` | Affichage. |
+| | `levelId` | R | Référence | `6e` | `SchoolClass.schoolLevel` / `schoolLevelRef` | Niveau de la classe. |
+| | `schoolYearId` | R | Référence | `SY2026` | `SchoolClass.schoolYear` / `schoolYearRef` | Année scolaire de la classe. |
+| | `size` | R | Entier positif | `28` | Partielle — `SchoolClass.maxStudents` est une capacité cible; effectif calculable depuis `Student.classes` | L’effectif réel est requis pour vérifier la capacité des salles. |
+| | `studentIds` | C | Liste de références | `["EL001","EL002"]` | Partielle — association `Student.classes`; aucune liste de membres directement portée par `SchoolClass` | Requis pour garantir l’absence de conflits individuels entre options/groupes. |
+| | `homeRoomId` | O | Référence | `ROOM_A101` | Absente — `Room` n’est pas associé à `SchoolClass` comme salle principale | Préférence de salle, non garantie. |
+| | `options` | O | Liste de références | `["latin"]` | Absente | Options suivies par la classe; doit être reliée à des groupes d’enseignement. |
+| | `languages` | O | Liste structurée | `[{ "code":"en", "rank":1 }]` | Partielle — `Student.languages`; pas de langues/rangs LV par classe ou programme | Requis seulement si les langues restreignent les groupes ou affectations. |
+| | `accessibilityNeeds` | O | Objet / liste normalisée | `[{ "need":"pmr", "studentIds":["EL003"] }]` | Partielle — `Student.hasSpecialNeeds` / `specialNeedsDescription`, sans codification de l’accessibilité | Permet de choisir des salles accessibles sans exposer de données médicales inutiles. |
+| **MATIÈRE** | `id` | R | String | `MATH` | `Subject.code` | Identifiant métier stable. |
+| | `name` | R | String | `Mathématiques` | `Subject.name` | Affichage. |
+| | `category` | O | String / enum | `scientific` | `Subject.category` | Règles partagées par catégorie. |
+| | `required` | O | Boolean | `true` | Partielle — `Subject.status` indique l’état de la matière, pas son caractère obligatoire dans un cursus | Ne pas confondre matière active et matière obligatoire. |
+| | `requiredRoomFeatures` | O | Liste de valeurs | `["laboratory"]` | Partielle — `Room.type`, `equipment`; aucun lien de besoin côté matière | Compatibilité salle/matière. |
+| | `language` | O | Code de langue | `fr` | Partielle — langues de `Staff` et `Student`, pas de langue d’enseignement sur `Subject` | Restriction d’affectation si nécessaire. |
+| | `color` | O | Couleur hexadécimale | `#FF5733` | Absente sur `Subject` | Affichage uniquement. |
+| **GROUPE PÉDAGOGIQUE** | `id` | C | String | `G_LATIN_6A` | Absente — `SchoolSection` désigne une section de classe, pas un groupe d’option/dédoublement | Requis pour option, dédoublement ou groupe partagé. |
+| | `name` | R | String | `Latin 6A` | Absente | Libellé du groupe. |
+| | `type` | R | Enum | `option` / `split` | Absente | Distingue option et dédoublement. |
+| | `classIds` | R | Liste de références | `["6A"]` | Partielle — `SchoolClass.section` / `SchoolSection` décrivent les sections administratives | Le modèle doit exprimer les cohortes sources, y compris les groupes inter-classes. |
+| | `subjectId` | R | Référence | `LAT` | Absente sur un modèle de groupe | Matière de l’enseignement concerné. |
+| | `size` | C | Entier positif | `12` | Partielle — l’effectif peut être calculé seulement si les membres sont associés | Nécessaire pour capacité de salle. |
+| | `studentIds` | C | Liste de références | `["EL010","EL011"]` | Partielle — `Student.classes` ne représente que l’appartenance à une classe | Requis pour prévenir les conflits d’options ou de groupes. |
+| **DEMANDE D’ENSEIGNEMENT** | `id` | R | String | `D_6A_MATH` | Absente — `TimeTableSlot` est une séance planifiée, pas une demande à satisfaire | Identifiant d’une demande de cours. |
+| | `classId` ou `groupId` | R | Référence | `6A` ou `G_LATIN_6A` | Partielle — `SchoolClass` existe; aucun modèle de groupe pédagogique | Cohorte destinataire de la demande. |
+| | `subjectId` | R | Référence | `MATH` | `SubjectForLevel` lie matière et niveau; manque le besoin au niveau classe/groupe | Matière à planifier. |
+| | `teacherIds` | C | Liste de références | `["T001","T014"]` | Partielle — qualifications de `Teacher` et matières/niveaux de `Staff`; aucune affectation explicite enseignant-classe | Liste des enseignants autorisés pour la demande. |
+| | `sessionsPerWeek` | R | Entier positif | `4` | Absente | Nombre exact de séances à placer. |
+| | `sessionDurationMinutes` | R | Entier positif | `55` | Absente | Durée de chaque séance. |
+| | `consecutiveSlots` | O | Entier positif | `2` | Absente | Demande de séance longue/bloc. |
+| | `preferredPeriod` | O | Enum | `morning` | Absente | Préférence souple, sauf contrainte explicite. |
+| | `maxSessionsPerDay` | O | Entier positif | `2` | Absente | Limite de répétition quotidienne. |
+| | `requiredRoomType` / `requiredFeatures` | O | String / liste | `laboratory` | Partielle — `Room.type` et `Room.equipment`; aucun lien aux besoins de la demande | Filtre les salles compatibles. |
+| | `weeklyHours` (source) | O | Nombre avec unité définie | `4` heures | Partielle — `SubjectForLevel.weeklyHours` (`Integer`), niveau uniquement | Donnée curriculaire actuelle; à convertir explicitement en séances/durées, sans supposer que les heures entières suffisent. |
+| **ENSEIGNANT** | `id` | R | String | `T001` | `Teacher.code` | Identifiant métier stable. |
+| | `name` | O | String | `Marie Dupont` | Partielle — `Teacher.staffRef` vers `Staff.firstName` / `lastName` | Affichage; préférer la relation Staff existante. |
+| | `subjectIds` | R | Liste de références | `["MATH"]` | Partielle — `Staff.mainSubjectRef`, `secondarySubjects`; `Teacher.qualifications` est une liste de chaînes | Normaliser les qualifications en références vers `Subject`. |
+| | `classIds` | C | Liste de références | `["6A","6B"]` | Absente — `Staff.teachingLevels` est au niveau, pas au niveau classe | À modéliser si l’affectation est limitée à certaines classes. |
+| | `maxMinutesPerWeek` | R | Entier positif | `5940` | Partielle — `Staff.weeklyHours` (`Double`), sans unité normalisée ni distinction charge enseignement/plafond | Définir unité, conversion et plafond réellement applicable. |
+| | `contractMinutesPerWeek` | O | Entier positif | `5940` | Partielle — `Staff.weeklyHours` | Distinguer heures contractuelles et heures enseignées/maximales. |
+| | `maxMinutesPerDay` | O | Entier positif | `360` | Absente | Plafond journalier. |
+| | `maxDaysPerWeek` | O | Entier positif | `5` | Absente | Limite de présence hebdomadaire. |
+| | `availability.availableDays` | O | Liste de jours | `["monday","tuesday"]` | Absente — `Staff.workSchedule` est libre; événements calendrier ne constituent pas une disponibilité fiable | Jours travaillés/ouverts. |
+| | `availability.unavailableSlots` | O | Liste de références | `[{ "weekPatternId":"A","slotIds":["MON_05"] }]` | Absente | Indisponibilités dures. |
+| | `availability.preferences` | O | Liste pondérée | `[{ "slotId":"MON_01","weight":-5 }]` | Absente | Préférences souples. |
+| | `maxConsecutiveSlots` | O | Entier positif | `3` | Absente | Limite les périodes consécutives. |
+| | `status` / `role` | O | Enum | `active` / `professor` | Partielle — `Teacher.status`, `Staff.role` | État/ rôle administratif; vérifier l’éligibilité à partir des deux entités. |
+| **SALLE** | `id` | R | String | `ROOM_A101` | `Room.code` | Identifiant métier stable. |
+| | `name` | O | String | `Salle 101` | `Room.name` | Affichage. |
+| | `type` | R | Enum | `standard` / `laboratory` / `gymnasium` | `Room.type` (`IEnumRoomType`) | Doit correspondre au besoin du cours. |
+| | `capacity` | R | Entier positif | `30` | `Room.capacity` (nullable) | À rendre renseignée et positive pour toute salle planifiable. |
+| | `features` | O | Liste de valeurs | `["projector"]` | `Room.equipment`, `hasProjector`, `hasWhiteboard`, `hasWiFi` | Normaliser les valeurs de caractéristiques. |
+| | `building` / `floor` | O | String / String | `A` / `1` | `Room.building` / `floor`; `SchoolSite` fournit le site et le fuseau | Sert à calculer/minimiser les déplacements si les règles sont ajoutées. |
+| | `accessibleFeatures` | O | Liste de valeurs | `["pmr"]` | Absente | Ajouter les caractéristiques d’accessibilité pertinentes. |
+| | `availability` | O | Disponibilités et fermetures | `vendredi, MON_07` | Partielle — `Room.availabilityPeriods`, `Room.closedDates` | Déjà présent pour les salles; convertir les plages en disponibilités Plan. |
+| **CONTRAINTE** | `id`, `type`, `enforcement` | R | ID, type catalogue, `STRICTLY_REQUIRED` / `SOFT` / autres types supportés | `C1`, `no_overlap`, `STRICTLY_REQUIRED` | Absente de `01-pilot-jpa`; portée par le contrat Plan | Les types doivent appartenir au catalogue de contraintes de l’API Plan. |
+| | `scope` | R | Objet typé | `{ "kind":"tag", "value":"class-6A" }` | Absente | Cible la contrainte sur les ressources/tâches concernées. |
+| | `params` | C | Objet typé par contrainte | `{ "groupByTagPrefix":"class-" }` | Absente | Paramètres validés par le type de contrainte. |
+| | `weight` / `tier` | C | Nombre positif / entier | `3` / `0` | Absente | Poids et priorité des contraintes souples, selon les sémantiques Plan. |
+| | `relaxation` | O | Politique | `{ "authorized":true,"priority":10 }` | Absente | Une contrainte stricte ne doit jamais être relâchée. |
+| **OBJECTIF** | `id`, `type`, `weight`, `tier` | R | ID, type catalogue, nombre, entier | `O1`, `minimize_slot_cost`, `10`, `0` | Absente de `01-pilot-jpa`; catalogue côté Plan | Vérifier le type via `/capabilities`; `minimize_student_gaps` n’est pas à considérer disponible sans confirmation/implémentation. |
+| **OPTIONS DU SOLVEUR** | `engine` | O | `cp_sat` / `timefold` | `cp_sat` | Absente — configuration de la requête Plan | Choix du moteur supporté. |
+| | `maxTimeSeconds` | O | Entier positif | `120` | Absente — configuration de la requête Plan | Limite de calcul. |
+| | `numWorkers` | O | Entier borné | `8` | Absente — configuration de la requête Plan | Parallélisme, plafonné par la configuration du service. |
+| | `seed` / `logSearch` | O | Entier / Boolean | `42` / `false` | Absente — configuration de la requête Plan | Reproductibilité et diagnostic. |
+| | `relaxationLevels` | O | Liste d’identifiants de contraintes | `["C1"]` | Absente — configuration de la requête Plan | Liste des contraintes relaxables autorisées; ce ne sont pas des libellés de niveaux génériques. |
+| **RÉSULTAT À PERSISTER** | `timetable`, `slots`, références enseignant/matière/salle | R après résolution | Entités métier | — | Déjà présent — `TimeTable`, `TimeTableSlot` | Le modèle existant peut stocker une partie du résultat; vérifier le rattachement au job Plan et les groupes multi-classes avant d’y écrire. |
+
+## Plan de mise à jour des modèles
+
+L’objectif est d’ajouter les données métier manquantes sans transformer les entités JPA en copie du DTO générique Plan. Les options du solveur, contraintes et objectifs restent des éléments de la requête Plan, sauf besoin explicite de sauvegarder des profils réutilisables. Les entités existantes `TimeTable` / `TimeTableSlot` restent le modèle de résultat, pas le modèle de demande. Dans la colonne `done`, `[x]` signifie que les modèles de l’étape sont ajoutés et compilent; `[ ]` signifie que l’étape n’a pas été réalisée.
+
+| Étape | Modèles concernés | Mise à jour planifiée | Critère d’acceptation | done |
+|---|---|---|---|:---:|
+| **1.1 — Période et calendrier scolaire** | `SchoolYear`, `AcademicPeriod`, `InstitutionProfile`, `SchoolSite`; `TimeTableConfiguration`, `TimeTableDaySchedule`, `TimeTableBreak`, `SchoolCalendarException` | Définir la source de vérité des dates et du fuseau. Ajouter une configuration structurée de semaine type (jours sans date, dimanche à samedi, heures d’ouverture, pauses, durée de grille, semaines A/B) liée à l’année/site. Prévoir des exceptions datées. Ne pas utiliser `openingHours` comme source machine tant qu’il reste libre. | Les modèles stockent la grille hebdomadaire sans date (dimanche à samedi), les pauses et les exceptions datées. | [x] |
+| **1.2 — Demandes et groupes pédagogiques** | `SubjectForLevel`, `SchoolClass`, `Student`; nouveaux modèles `TeachingRequirement`, `TeachingGroup` et relation de membres | Conserver `SubjectForLevel.weeklyHours` comme donnée curriculaire, mais ajouter la demande planifiable au niveau classe/groupe : séances par semaine, durée, taille, matière et éventuel besoin de salle. Ajouter les groupes d’option/dédoublement, leur rattachement à une ou plusieurs classes et leurs membres élèves. | Chaque demande est exprimable en tâches individuelles; l’effectif et les chevauchements d’élèves peuvent être déterminés. | [ ] |
+| **1.3 — Affectations et disponibilités des enseignants** | `Teacher`, `Staff`; nouveaux modèles `TeacherTeachingAssignment` et `TeacherAvailability` (ou équivalents) | Relier explicitement un enseignant aux matières/niveaux/classes auxquels il peut être affecté. Structurer les disponibilités récurrentes et les indisponibilités datées. Clarifier `Staff.weeklyHours` (unité, charge contractuelle vs enseignement) et ajouter les plafonds journaliers/hebdomadaires et périodes consécutives si nécessaires. | Le générateur peut établir les enseignants candidats, leurs disponibilités et leurs limites sans interpréter une chaîne libre. | [ ] |
+| **1.4 — Salles et accessibilité** | `Room`, `RoomAvailabilityPeriod`, éventuellement nouveaux types de caractéristiques | Garder capacité, type, équipement, site, bâtiment/étage et disponibilités existants. Ajouter des caractéristiques d’accessibilité normalisées; rendre la capacité exigible pour toute salle planifiable. Décrire le lien de salle principale de classe seulement si cette préférence est fonctionnelle. | Les salles admissibles sont filtrables par capacité, type, équipement, accessibilité et disponibilité. | [ ] |
+| **1.5 — Adaptateur vers Plan et sauvegarde du résultat** | Service de mapping hors JPA; `TimeTable`, `TimeTableSlot` | Construire `PlanningRequest` IR 2.0 depuis les modèles métier : une tâche par séance, ressources de rôles enseignant/salle, calendrier et grille convertis en instants/ticks. Après résolution, sauvegarder les affectations dans les entités existantes et rattacher le résultat au job Plan pour la traçabilité, si l’identifiant du job n’est pas déjà conservé ailleurs. | Le JSON soumis passe `/validate`; les résultats Plan sont persistés sans perte des références classe/groupe/matière/enseignant/salle. | [ ] |
+| **1.6 — Migration et tests** | Migrations de schéma, repositories, services, DTO/mappers et tests du module pilote | Ajouter les colonnes/tables et relations avec compatibilité des données existantes; définir les règles de suppression/archivage et les indexes. Tester migrations, validation de références, conversion des fuseaux/ticks, disponibilités, groupes, capacité et persistance d’un résultat. | Migration sur base existante sans perte; cas nominal et cas d’infaisabilité couverts par tests. | [ ] |
+
+## Conditions de validation avant planification
+
+- Chaque identifiant métier et référence doit être stable et valide dans le tenant et l’année scolaire concernés.
+- Les créneaux sont générés à partir d’une semaine type, puis convertis en `Slot` Plan dont les dates sont des instants ISO-8601 alignés sur `horizon.tickSeconds`. Les durées de séance doivent être des multiples de ce tick.
+- Chaque demande de cours exprime un nombre exact de séances et une durée. La conversion depuis `SubjectForLevel.weeklyHours` doit définir explicitement ce que signifie une heure de cours.
+- Les données de groupes et d’élèves sont requises si le service doit éviter les conflits individuels liés aux options/dédoublements. Sans elles, seule l’absence de chevauchement par classe/groupe peut être garantie.
+- Les contraintes et objectifs transmis doivent être reconnus par le catalogue réel de Plan; les valeurs du tableau ne créent pas à elles seules une fonctionnalité solver.
+- Les résultats ne doivent être persistés en `TimeTable` / `TimeTableSlot` qu’après validation des références et du statut de résolution.
+
+**Conclusion :** `01-pilot-jpa` contient déjà plusieurs sources utiles, mais le modèle ne couvre pas encore les données nécessaires pour calculer tout le tableau. Les lacunes majeures sont les groupes pédagogiques, les demandes par classe/groupe avec nombre/durée de séances, les affectations enseignant-classe et les disponibilités/contraintes des enseignants. Le plan ci-dessus permet de compléter ces modèles puis de les mapper vers l’IR 2.0 du service Plan.
