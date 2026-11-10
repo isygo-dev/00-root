@@ -122,6 +122,12 @@ L’objectif est d’ajouter les données métier manquantes sans transformer le
 | **1.5 — Adaptateur vers Plan et sauvegarde du résultat** | Service de mapping hors JPA; `TimeTable`, `TimeTableSlot` | Construire `PlanningRequest` IR 2.0 depuis les modèles métier : une tâche par séance, ressources de rôles enseignant/salle, calendrier et grille convertis en instants/ticks. Après résolution, sauvegarder les affectations dans les entités existantes et rattacher le résultat au job Plan pour la traçabilité, si l’identifiant du job n’est pas déjà conservé ailleurs. | Le JSON soumis passe `/validate`; les résultats Plan sont persistés sans perte des références classe/groupe/matière/enseignant/salle. | [ ] |
 | **1.6 — Migration et tests** | Migrations de schéma, repositories, services, DTO/mappers et tests du module pilote | Ajouter les colonnes/tables et relations avec compatibilité des données existantes; définir les règles de suppression/archivage et les indexes. Tester migrations, validation de références, conversion des fuseaux/ticks, disponibilités, groupes, capacité et persistance d’un résultat. | Migration sur base existante sans perte; cas nominal et cas d’infaisabilité couverts par tests. | [ ] |
 
+## Gestion de la configuration dans EDYRA
+
+La configuration de calendrier se gère depuis une seule page, ouverte par **Configure time table** dans la vue des emplois du temps. L’année scolaire sélectionnée est transmise à la page; **Back to time table** la restaure. La page édite le fuseau, la durée de créneau, les sept jours récurrents (dimanche à samedi), leurs pauses et les exceptions datées. Le site est sélectionnable; une portée sans site représente la configuration globale de l’année.
+
+L'API privée `/api/v1/private/timetable-configuration` expose l'agrégat `TimeTableConfigurationDto` pour charger et sauvegarder ensemble la configuration, les jours, les pauses et les exceptions. Les jours et exceptions ne sont pas exposés comme écrans CRUD séparés.
+
 ## Conditions de validation avant planification
 
 - Chaque identifiant métier et référence doit être stable et valide dans le tenant et l’année scolaire concernés.
