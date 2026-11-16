@@ -1,0 +1,129 @@
+# Configuration commune appliquee a tous les services/UI (Spring Cloud Config).
+# Les fichiers <app>.yml surchargent ces valeurs.
+
+server:
+  tomcat:
+    max-swallow-size: -1
+    max-http-form-post-size: -1
+
+eureka:
+  instance:
+    prefer-ip-address: true
+
+logging:
+  level:
+    org.apache.kafka: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%X{traceId:-},%X{spanId:-}] ${LOG_LEVEL_PATTERN:-%5p} %m%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%X{traceId:-},%X{spanId:-}] ${LOG_LEVEL_PATTERN:-%5p} %m%n"
+
+spring:
+  cassandra:
+    contact-points: cassandra
+    keyspace-name: isygoit
+    port: 9042
+    local-datacenter: datacenter1
+    schema-action: CREATE_IF_NOT_EXISTS
+    create-keyspace: true
+    username: admin
+    password: admin
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 30MB
+      max-request-size: 30MB
+  hazelcast:
+    config: classpath:cache/hazelcast.xml
+  output:
+    ansi:
+      enabled: always
+  kafka:
+    topics:
+      register-api-permission: to-ims-register-api-permission
+      register-account: to-ims-register-account
+      send-email: to-mms-send-email
+    producer:
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+      key-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+      bootstrap-servers: localhost:9092
+    consumer:
+      auto-offset-reset: earliest
+      bootstrap-servers: localhost:9092
+      group-id: group-id
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+  datasource:
+    continue-on-error: true
+    initialization-mode: always
+    mode: true
+    username: postgres
+    password: root
+    hikari:
+      # Nombre maximal de connexions dans le pool (par instance).
+      maximum-pool-size: 5
+      # Connexions inactives gardees pretes.
+      minimum-idle: 2
+      # Attente max d'une connexion quand le pool est plein (30 s).
+      connection-timeout: 30000
+      # Duree max d'inactivite avant retrait (10 min).
+      idle-timeout: 600000
+      # Duree de vie max d'une connexion (30 min).
+      max-lifetime: 1800000
+  jpa:
+    hibernate:
+      ddl-auto: update #create #update #validate #create-drop
+      naming:
+        implicit-strategy: org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyHbmImpl
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+      show-sql: true
+    properties:
+      org:
+        hibernate:
+          envers:
+            audit_table_prefix: AUD_
+            revision_type_field_name: REV_TYPE
+            audit_table_suffix: ''
+            store_data_at_delete: 'true'
+            revision_field_name: REV_ID
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        temp:
+          use_jdbc_metadata_defaults: false
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+
+app:
+  feign:
+    shouldNotFilterKey: ++SHOULD_NOT_FILTER$
+  email:
+    async: true
+    broker: kafka # kafka, rest
+  i18n:
+    location: classpath:i18n/messages
+  jwt:
+    signatureAlgorithm: HS256
+    life-time-ms: 14400000
+    storage-type: LOCAL
+  password:
+    pattern: '^(?=.*[0-9])(?=.*[a-zA-Z])(?=.*[/@#$%^&+-=(){}\[\]])(?=\S+$).{8,}$'
+    grammar:
+      ftl: pattern_grammar.ftl
+
+jasypt:
+  encryptor:
+    algorithm: 'PBEWithMD5AndDES'
+    password: 'sEcReTkEy'
+    password.algorithm: 'SHA-512' #DIGEST ALGORITHMS=[MD2, MD5, SHA, SHA-256, SHA-384, SHA-512]
+    pool:
+      size: 1
+    salt: 32
+    salt.generator.class: org.jasypt.salt.RandomSaltGenerator
+  generator:
+    key:
+      size: 8
+  password:
+    default: 'root'
+    pattern: '^(?=.*[0-9])(?=.*[a-zA-Z])(?=.*[/@#$%^&+-=(){}\[\]])(?=\S+$).{8,}$'
