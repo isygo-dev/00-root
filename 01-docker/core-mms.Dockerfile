@@ -1,4 +1,4 @@
-FROM eclipse-temurin:17-jdk-alpine
+FROM eclipse-temurin:21-jdk-alpine
 RUN apk add --no-cache curl
 
 # Copy built JAR and additional folders from the builder stage

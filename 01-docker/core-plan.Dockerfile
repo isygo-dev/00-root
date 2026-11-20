@@ -6,7 +6,7 @@
 #  - glibc based JRE image: the OR-Tools (CP-SAT) native libraries need glibc, so do NOT switch to Alpine;
 #  - JRE only (no JDK needed at runtime), apt-get instead of apk for curl;
 #  - actuator HEALTHCHECK and JVM memory headroom for the native CP-SAT memory.
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:21-jre
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
