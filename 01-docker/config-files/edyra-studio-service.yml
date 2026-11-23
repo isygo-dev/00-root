@@ -81,7 +81,7 @@ app:
     enabled: true
   jwt:
     secretKey: o9ZqX8kL2mNpR4tY7uVwB1cD3eFo9ZqX8kL2mNpR4tY7uVwB1cD3eF5gH6jK8lM0nP2rS4tU6vW8xY0z5gH6jK8lM0nP2rS4tU6vW8xY0z
-    deactivateOldTokens: true
+    deactivateOldTokens: false
   create:
     ifNotExists:
       domain: true

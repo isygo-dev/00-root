@@ -87,6 +87,40 @@ management:
       enabled: false
 
 app:
+  solver:
+    cp-sat:
+      # Portfolio diversity sweet spot. Raising above 8 typically slows timetabling models.
+      worker-cap: 8
+
+      # Do not pay IO/CPU for solver logs in production. Flip to true only during diagnosis.
+      log-search-progress: false
+
+      # Default for objective-bearing models. Publication wants a feasible schedule fast;
+      # set false per request (SolverOptions.feasibilityOnly=false) when optimization is required.
+      stop-after-first-solution: true
+
+      # Relative gap when optimizing. 0 = prove optimality (only if wall-clock budget allows).
+      default-relative-gap: 0.01
+
+      # Repair budget for conflicting warm-start hints. 10 is too small for real timetables.
+      hint-conflict-limit: 100
+
+      # Enable hint repair when a warm start is present.
+      repair-hint: true
+
+      # Hard conflict cap for fast infeasibility detection.
+      # Omit entirely (or set -1) for unbounded. 50000 is a reasonable starting value for timetabling.
+      max-number-of-conflicts: 50000
+
+      # Deterministic-time conversion factor for max_deterministic_time.
+      dtime-per-second: 1.0
+
+      # Seed used when SolverOptions.seed() is unset (0 is CP-SAT's own default).
+      default-seed: 0
+
+      # When deterministic mode uses multiple workers, enable interleaved search.
+      interleave-search-on-deterministic: true
+      
   feign:
     api:
       internal-key: Bearer eyJleHAiOiJuZXZlciIsImtpZFZlcnNpb24iOiJ2LTNmZjAyNTJkLWU2OWUtNDhkZC1hMTljLWMxMmY3MGJhODMyMSIsImFsZyI6IlJTMjU2In0.eyJzdWIiOiJyb290QHN1cGVyLXRlbmFudCIsImlzcyI6ImttcyIsImlhdCI6MTc4NjcwODA1NiwiYXVkIjpbIktNUy4qIl0sImxvZy1hcHAiOiJpZGVudGl0eS1zZXJ2aWNlIiwic2VuZGVyLXVzZXIiOiJyb290Iiwic2VuZGVyLXRlbmFudCI6InN1cGVyLXRlbmFudCJ9.C_4AB2oFLx3LBW4OfIlxyhoEIy2PU09hpRuWFCHjelM9BgGn_6agp9PpgF-BqTQICPN9T39aCsGsFRiumaPq-25m4rMI-4rk6ly4gD4Tqu-nh0PuivLRnnHxFUl-Eg-ZXFsgCEbaCdvEXr3yGkcagUOA_QtZDfd0_SPyD6Z6TAXlq1Xj_5_Jof3mGJj1BbWhkPtbwXUrNE89iZ6ezx50Gf7FjTFbv5TPqOTz47tTfuyStOd2jijb4NhNj2BIvp940uY6ZF4gfQvJYhIUNmEDf632w19TJ-9arXDtIs18LexB2cJ1tcrCnfUXFumOMCDR-GSFpOzMfdqziKb2HYGl5Q
@@ -97,7 +131,7 @@ app:
     enabled: true
   jwt:
     secretKey: o9ZqX8kL2mNpR4tY7uVwB1cD3eFo9ZqX8kL2mNpR4tY7uVwB1cD3eF5gH6jK8lM0nP2rS4tU6vW8xY0z5gH6jK8lM0nP2rS4tU6vW8xY0z
-    deactivateOldTokens: true
+    deactivateOldTokens: false
   create:
     ifNotExists:
       domain: true
