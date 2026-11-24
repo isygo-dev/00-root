@@ -2,6 +2,12 @@ server:
   #valid range 0–65535
   port: 60608
 
+  servlet:
+    session:
+      cookie:
+        name: core-ui
+        path: /
+        
 eureka:
   client:
     serviceUrl:
