@@ -22,13 +22,12 @@ logging:
   file: plan.log
 
 springdoc:
-  packagesToScan: eu.isygoit
+  packages-to-scan: eu.isygoit
   api-docs:
-    path=/api-docs:
+    path: /api-docs
   swagger-ui:
-    path=/swagger-ui-custom:
-      html:
-    operationsSorter=method:
+    path: /swagger-ui-custom.html
+    operations-sorter: method
 
 spring:
   #  autoconfigure:
@@ -71,7 +70,7 @@ spring:
     hikari:
       # PostgreSQL does not create the currentSchema automatically; idempotent, runs on each new connection.
       connection-init-sql: 'CREATE SCHEMA IF NOT EXISTS plan'
-  
+
 
 management:
   endpoints:
@@ -87,40 +86,6 @@ management:
       enabled: false
 
 app:
-  solver:
-    cp-sat:
-      # Portfolio diversity sweet spot. Raising above 8 typically slows timetabling models.
-      worker-cap: 8
-
-      # Do not pay IO/CPU for solver logs in production. Flip to true only during diagnosis.
-      log-search-progress: false
-
-      # Default for objective-bearing models. Publication wants a feasible schedule fast;
-      # set false per request (SolverOptions.feasibilityOnly=false) when optimization is required.
-      stop-after-first-solution: true
-
-      # Relative gap when optimizing. 0 = prove optimality (only if wall-clock budget allows).
-      default-relative-gap: 0.01
-
-      # Repair budget for conflicting warm-start hints. 10 is too small for real timetables.
-      hint-conflict-limit: 100
-
-      # Enable hint repair when a warm start is present.
-      repair-hint: true
-
-      # Hard conflict cap for fast infeasibility detection.
-      # Omit entirely (or set -1) for unbounded. 50000 is a reasonable starting value for timetabling.
-      max-number-of-conflicts: 50000
-
-      # Deterministic-time conversion factor for max_deterministic_time.
-      dtime-per-second: 1.0
-
-      # Seed used when SolverOptions.seed() is unset (0 is CP-SAT's own default).
-      default-seed: 0
-
-      # When deterministic mode uses multiple workers, enable interleaved search.
-      interleave-search-on-deterministic: true
-      
   feign:
     api:
       internal-key: Bearer eyJleHAiOiJuZXZlciIsImtpZFZlcnNpb24iOiJ2LTNmZjAyNTJkLWU2OWUtNDhkZC1hMTljLWMxMmY3MGJhODMyMSIsImFsZyI6IlJTMjU2In0.eyJzdWIiOiJyb290QHN1cGVyLXRlbmFudCIsImlzcyI6ImttcyIsImlhdCI6MTc4NjcwODA1NiwiYXVkIjpbIktNUy4qIl0sImxvZy1hcHAiOiJpZGVudGl0eS1zZXJ2aWNlIiwic2VuZGVyLXVzZXIiOiJyb290Iiwic2VuZGVyLXRlbmFudCI6InN1cGVyLXRlbmFudCJ9.C_4AB2oFLx3LBW4OfIlxyhoEIy2PU09hpRuWFCHjelM9BgGn_6agp9PpgF-BqTQICPN9T39aCsGsFRiumaPq-25m4rMI-4rk6ly4gD4Tqu-nh0PuivLRnnHxFUl-Eg-ZXFsgCEbaCdvEXr3yGkcagUOA_QtZDfd0_SPyD6Z6TAXlq1Xj_5_Jof3mGJj1BbWhkPtbwXUrNE89iZ6ezx50Gf7FjTFbv5TPqOTz47tTfuyStOd2jijb4NhNj2BIvp940uY6ZF4gfQvJYhIUNmEDf632w19TJ-9arXDtIs18LexB2cJ1tcrCnfUXFumOMCDR-GSFpOzMfdqziKb2HYGl5Q
@@ -158,30 +123,226 @@ app:
       redispatch-grace-seconds: 300   # a CREATED job is republished only when its last dispatch is older than this
       max-dispatch-attempts: 5        # then the job fails with DISPATCH_FAILED
       shutdown-wait-seconds: 20       # keep below spring.lifecycle.timeout-per-shutdown-phase
-    limits:                        # protect the service from oversized or too many concurrent solves
+    limits:
+      # -------------------------------------------------------------------
+      # Request size and model-complexity safety limits
+      # -------------------------------------------------------------------
+
+      # Maximum number of tasks accepted in a single planning request.
+      # Requests exceeding this limit are rejected before model construction.
+      # Default: 5000.
+      # Recommended: 5000 (retain the default until workload measurements justify changing it).
       max-tasks: 5000
+
+      # Maximum number of resources accepted in a single planning request.
+      # Default: 1000.
+      # Recommended: 1000 (retain the default until workload measurements justify changing it).
       max-resources: 1000
+
+      # Maximum number of time slots accepted in a single planning request.
+      # Default: 2000.
+      # Recommended: 2000 (retain the default until workload measurements justify changing it).
       max-slots: 2000
-      max-horizon-ticks: 2000000     # ticks of the horizon (hard cap 2^30): 23 days at 1 s, 3.8 years at 1 min
-      max-candidates: 500000         # surviving (task, requirement, resource) candidates: the main size guard
-      max-variables: 2000000         # estimated Bool + Int variables of the whole model
-      max-intervals: 1000000         # estimated interval variables (candidate + master + fixed blocks)
-      max-precedences: 500000        # structural edges + expanded precedence pairs
-      max-setup-arcs: 300000         # setup circuit arcs after window pruning
-      max-pairwise: 200000           # pair literals of pairwise fallbacks and soft pairwise families
+
+      # Maximum number of ticks in the planning horizon.
+      # Horizon also has a hard implementation cap of 2^30 ticks.
+      # For scale: 2,000,000 ticks represent about 23 days at 1-second
+      # resolution or about 3.8 years at 1-minute resolution.
+      # Default: 2000000.
+      # Recommended: 2000000 (retain the default until workload measurements justify changing it).
+      max-horizon-ticks: 2000000
+
+      # Maximum number of surviving (task, requirement, resource) candidates.
+      # This is a primary guard against candidate explosion in large requests.
+      # Default: 500000.
+      # Recommended: 500000 (retain the default until workload measurements justify changing it).
+      max-candidates: 500000
+
+      # Maximum estimated number of Boolean and integer variables in the whole model,
+      # including candidate, optional-presence, soft/relaxation and helper variables.
+      # Checked before the solver model is built.
+      # Default: 2000000.
+      # Recommended: 2000000 (retain the default until workload measurements justify changing it).
+      max-variables: 2000000
+
+      # Maximum estimated number of interval variables, including candidate,
+      # master and fixed-block intervals.
+      # Default: 1000000.
+      # Recommended: 1000000 (retain the default until workload measurements justify changing it).
+      max-intervals: 1000000
+
+      # Maximum number of structural precedence edges plus expanded precedence pairs.
+      # Default: 500000.
+      # Recommended: 500000 (retain the default until workload measurements justify changing it).
+      max-precedences: 500000
+
+      # Maximum number of circuit arcs in the setup model after window pruning.
+      # Default: 300000.
+      # Recommended: 300000 (retain the default until workload measurements justify changing it).
+      max-setup-arcs: 300000
+
+      # Maximum number of pair literals created by pairwise fallbacks
+      # and soft pairwise constraint families.
+      # Default: 200000.
+      # Recommended: 200000 (retain the default until workload measurements justify changing it).
+      max-pairwise: 200000
+
+      # Maximum number of resource requirements allowed for one task.
+      # Default: 8.
+      # Recommended: 8 initially; tune against CPU and concurrent solve throughput.
       max-requirements-per-task: 8
-      max-tiers: 8                   # distinct lexicographic tiers per request
-      max-calendar-runs: 100000      # expanded availability runs of the whole request
-      max-constraint-instances: 2000000 # estimated CP-SAT constraints
+
+      # Maximum number of distinct lexicographic objective tiers in one request.
+      # Default: 8.
+      # Recommended: 8 initially; tune against CPU and concurrent solve throughput.
+      max-tiers: 8
+
+      # Maximum number of expanded availability runs across all calendars
+      # in a single request.
+      # Default: 100000.
+      # Recommended: 100000 (retain the default until workload measurements justify changing it).
+      max-calendar-runs: 100000
+
+      # Maximum estimated number of solver constraint instances.
+      # This is a model-complexity guard, distinct from max-constraints below.
+      # Default: 2000000.
+      # Recommended: 2000000 (retain the default until workload measurements justify changing it).
+      max-constraint-instances: 2000000
+
+      # Maximum number of constraints accepted in one request.
+      # Default: 20000.
+      # Recommended: 20000 (retain the default until workload measurements justify changing it).
       max-constraints: 20000
+
+      # Maximum estimated or actual serialized request size, in bytes.
+      # Default: 5000000 (approximately 4.77 MiB).
+      # Recommended: 5000000 (approximately 4.77 MiB) (retain the default until workload measurements justify changing it).
       max-request-bytes: 5000000
+
+      # Upper bound for solverOptions.maxTimeSeconds.
+      # Larger request values are rejected.
+      # Default: 3600 seconds (1 hour).
+      # Recommended: 3600; lower it to bound worst-case request latency.
       max-time-seconds: 3600
+
+      # Upper bound for solverOptions.numWorkers.
+      # Larger request values are clamped to this limit.
+      # Coordinate this with cpsat.worker-cap to keep effective worker usage bounded.
+      # Default: 8.
+      # Fast profile: 8; keep aligned with cpsat.worker-cap.
       max-workers: 8
+
+      # Maximum number of solve operations allowed to run concurrently on this node.
+      # null leaves the value unset and activates the Java resolver:
+      # max(1, availableProcessors / max-workers).
+      # Set a positive integer to override the computed concurrency.
+      # Default: null (computed dynamically).
+      # Recommended: null (keep dynamic calculation unless concurrency is measured).
+      max-concurrent-solves: null
+
+      # Maximum time, in seconds, that a solve waits for a free solver slot.
+      # If the queue wait exceeds this value, the request fails with SOLVER_BUSY.
+      # Default: 300 seconds (5 minutes).
+      # Recommended: 300 seconds; tune to your API/job SLA.
       solve-queue-timeout-seconds: 300
+
+      # Timefold-specific early-stop threshold, in seconds.
+      # Timefold stops when the best score has not improved for this duration.
+      # Set to 0 to disable this early-stop behavior.
+      # Default: 30 seconds.
+      # Recommended: 30 seconds; tune for Timefold workloads.
       timefold-unimproved-seconds: 30
-      # max-concurrent-solves: computed as max(1, availableProcessors / max-workers) when unset
-    cpsat:                         # CP-SAT tuning (CpSatProperties)
-      max-start-choices: 256       # largest start domain expanded into one literal per start (slot / bucket choices)
-      named-variables: false       # true = name model variables (debug only, slower and larger)
-      symmetry-breaking: true      # kill switch of the symmetry breaking module
-      dtime-per-second: 1.0        # deterministic time per second of budget (deterministic mode)
+    cpsat:                         # @ConfigurationProperties(prefix = "app.plan.cpsat")
+      # ===================================================================
+      # CP-SAT recommended profile: FAST FEASIBLE / LOW LATENCY
+      #
+      # Goal: prioritize time-to-first-feasible-plan and reduce solver overhead.
+      # This profile may return a lower-quality solution because optimization stops
+      # after the first feasible solution. Benchmark against representative requests.
+      # ===================================================================
+
+      # Include human-readable names in the generated CP-SAT model.
+      # true helps diagnostics but increases model memory and construction cost.
+      # Default: false | Recommended: false (production performance).
+      named-variables: false
+
+      # Maximum start alternatives represented by individual Boolean literals.
+      # Larger values can strengthen the model for small domains, but may add
+      # many variables and constraints for large domains.
+      # Default: 256 | Fast profile: 128 to limit Boolean start-choice expansion.
+      # Validate solution quality and feasibility against the baseline before production.
+      max-start-choices: 128
+
+      # Remove equivalent search paths where the symmetry-breaking module applies.
+      # It often helps scheduling models, but can add overhead on some instances.
+      # Default: true | Recommended: true; benchmark false if model build/search regresses.
+      symmetry-breaking: true
+
+      # Deterministic-time budget multiplier when deterministic solving is requested.
+      # This is NOT a wall-clock multiplier and has no intended effect in normal mode.
+      # Default: 1.0 | Recommended: 1.0 (retain unless deterministic runs need tuning).
+      dtime-per-second: 1.0
+
+      # Minimum interval between progress callbacks, in milliseconds.
+      # Larger values reduce callback/logging overhead but make progress less frequent.
+      # Default: 1000 | Recommended: 5000 for production; use 1000 for interactive monitoring.
+      progress-interval-millis: 5000
+
+      # Minimum interval between incumbent-solution callbacks, in milliseconds.
+      # Larger values reduce snapshot/callback overhead during intensive search.
+      # Default: 2000 | Recommended: 5000 for production; lower only if frequent updates matter.
+      incumbent-interval-millis: 5000
+
+      # CP-SAT worker cap. Effective workers are bounded by all three values:
+      # min(request solverOptions.numWorkers, worker-cap, limits.max-workers).
+      # Default: 8 | Fast profile: 8. Avoid oversubscribing CPU when solves run concurrently.
+      # Benchmark 4/8/12 on the target host; more workers are not always faster.
+      worker-cap: 8
+
+      # Force search-progress logging even if the request does not enable it.
+      # Logging can add formatting and I/O overhead.
+      # Default: false | Fast profile: false to avoid search-log formatting and I/O overhead.
+      # Enable temporarily when diagnosing solver behavior.
+      log-search-progress: true
+
+      # true = stop after the first feasible plan: lowest time-to-first-plan, lower quality.
+      # false = continue optimization until a time/gap/other stop condition.
+      # Request-level feasibilityOnly / solver options may override this default.
+      # Java properties default: true | Fast profile: true.
+      stop-after-first-solution: true
+
+      # Relative optimality gap used only when request gapTolerance <= 0.
+      # Used when request gapTolerance <= 0 and optimization continues beyond first solution.
+      # 0.01 = 1% relative gap; 0 requests proof of optimality and can take much longer.
+      # Fast profile retains 0.01 for requests that explicitly override first-solution behavior.
+      default-relative-gap: 0.01
+
+      # Conflict budget for repairing inconsistent warm-start hints.
+      # Higher values allow more repair effort but can increase startup time.
+      # Java properties default: 100 | Recommended: 100; benchmark 100-1000 when hints are used.
+      hint-conflict-limit: 100
+
+      # Attempt to repair conflicting or stale warm-start hints.
+      # Keep enabled when requests can contain hints; if hints are never supplied,
+      # benchmark false to check whether it reduces setup overhead.
+      # Java properties default: true | Recommended: true when hints are used.
+      repair-hint: true
+
+      # Global CP-SAT conflict limit. 0/null means no conflict-count cap;
+      # request wall-clock maxTimeSeconds then remains the primary time bound.
+      # A positive cap may terminate difficult searches early, but can prevent
+      # the solver from using its full time budget.
+      # Java properties default: null | Recommended: 0 (unbounded) for quality;
+      # set a measured positive cap only when strict resource protection is required.
+      max-number-of-conflicts: 0
+
+      # Fallback seed used when the request does not provide one.
+      # A fixed seed improves repeatability, but parallel search is not guaranteed
+      # to produce identical outcomes across runs or machines.
+      # Java properties default: 0 | Recommended: 0 for reproducible baselines.
+      default-seed: 0
+
+      # Enable interleaved search only for deterministic multi-worker solving.
+      # No practical effect for single-worker or non-deterministic requests.
+      # Java properties default: true | Recommended: true when deterministic mode is used.
+      interleave-search-on-deterministic: true
