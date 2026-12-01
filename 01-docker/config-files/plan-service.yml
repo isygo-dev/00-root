@@ -1,5 +1,9 @@
 server:
   shutdown: graceful
+  compression:                     # request/result JSON can reach megabytes
+    enabled: true
+    mime-types: application/json
+    min-response-size: 2048
   #valid range 0–65535
   port: 50417
 
@@ -105,7 +109,9 @@ app:
     cors-allowed-origins: http://localhost:8080,http://localhost:3000
   plan:
     kafka:
-      max-poll-interval-ms: ${PLAN_KAFKA_MAX_POLL_INTERVAL_MS:900000} # must exceed max solve time + stale-job grace
+      # Must exceed limits.max-time-seconds (3600) + execution.stale-job-grace-seconds (240) + solve-queue-timeout (300) + margin (120):
+      # (3600 + 240 + 300 + 120) * 1000 = 4260000. A smaller value lets the broker evict the consumer during a long solve.
+      max-poll-interval-ms: ${PLAN_KAFKA_MAX_POLL_INTERVAL_MS:4260000}
       log-max-poll-interval-ms: ${PLAN_KAFKA_LOG_MAX_POLL_INTERVAL_MS:300000}
       send-timeout-ms: ${PLAN_KAFKA_SEND_TIMEOUT_MS:15000}
       max-block-ms: ${PLAN_KAFKA_MAX_BLOCK_MS:5000}
@@ -116,7 +122,7 @@ app:
         max-delay-ms: 30000
     execution:
       kafka-enabled: ${PLAN_KAFKA_ENABLED:true}  # false = bounded in-process executor instead of Kafka dispatch
-      recovery-interval-ms: 30000
+      recovery-interval-ms: 5000      # sweep of stale/created jobs; indexed queries, cheap at 5 s (was 30000)
       recovery-batch-size: 100
       stale-job-grace-seconds: 240
       stop-poll-interval-ms: 1000

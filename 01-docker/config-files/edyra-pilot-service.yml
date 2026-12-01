@@ -27,6 +27,14 @@ springdoc:
     operationsSorter=method:
 
 spring:
+  cloud:
+    openfeign:
+      compression:                 # large Plan submit/result payloads (Spring Cloud 2022.0.x key)
+        request:
+          enabled: true
+          min-request-size: 2048
+        response:
+          enabled: true
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.data.cassandra.CassandraDataAutoConfiguration
