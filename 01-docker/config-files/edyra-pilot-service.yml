@@ -35,6 +35,9 @@ spring:
           min-request-size: 2048
         response:
           enabled: true
+  kafka:
+    topics:
+      plan-jobs-events: ${PLAN_KAFKA_JOBS_EVENTS_TOPIC:isygo.plan.jobs.events}
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.data.cassandra.CassandraDataAutoConfiguration
@@ -75,6 +78,9 @@ spring:
       initialize-schema: always #always never
 
 app:
+  plan:
+    following:
+      fallback-poll-ms: ${PLAN_FALLBACK_POLL_MS:30000}
   quartz:
     password:
       check-period-day: 1

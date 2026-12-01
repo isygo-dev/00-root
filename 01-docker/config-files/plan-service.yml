@@ -137,9 +137,11 @@ app:
       recovery-interval-ms: 5000      # sweep of stale/created jobs; indexed queries, cheap at 5 s (was 30000)
       recovery-batch-size: 100
       stale-job-grace-seconds: 240
+      submit-dispatch-retries: ${PLAN_JOB_SUBMIT_DISPATCH_RETRIES:1} # immediate attempts after the first failure
       stop-poll-interval-ms: 1000
       redispatch-grace-seconds: 300   # a CREATED job is republished only when its last dispatch is older than this
       max-dispatch-attempts: 5        # then the job fails with DISPATCH_FAILED
+      max-solves-per-tenant: ${PLAN_MAX_SOLVES_PER_TENANT:0} # 0 = unlimited; positive values enable best-effort fairness
       lease-seconds: ${PLAN_JOB_LEASE_SECONDS:60}
       heartbeat-ms: ${PLAN_JOB_HEARTBEAT_MS:15000}
       max-run-attempts: ${PLAN_JOB_MAX_RUN_ATTEMPTS:2}
