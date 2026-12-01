@@ -22,6 +22,7 @@
         <module>../02-wams-core</module>
         <!--        <module>../03-wams-cloud</module>-->
         <module>../10-edyra</module>
+        <module>../04-plan</module>
     </modules>
 
     <!-- ================================================================
