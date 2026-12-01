@@ -57,10 +57,17 @@ spring:
     cassandra:
       schema-action: create-if-not-exists
   kafka:
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+        delivery.timeout.ms: ${PLAN_KAFKA_DELIVERY_TIMEOUT_MS:30000}
     topics:
       # pilot topics (API permission / account registration / mail via MMS)
       # plan topics
       plan-jobs: ${PLAN_KAFKA_JOBS_TOPIC:isygo.plan.jobs}
+      plan-jobs-events: ${PLAN_KAFKA_JOBS_EVENTS_TOPIC:isygo.plan.jobs.events}
       plan-logs: ${PLAN_KAFKA_LOGS_TOPIC:isygo.plan.logs}
       plan-jobs-dlq: ${PLAN_KAFKA_JOBS_DLQ_TOPIC:isygo.plan.jobs.dlq}
       plan-logs-dlq: ${PLAN_KAFKA_LOGS_DLQ_TOPIC:isygo.plan.logs.dlq}
@@ -109,9 +116,14 @@ app:
     cors-allowed-origins: http://localhost:8080,http://localhost:3000
   plan:
     kafka:
-      # Must exceed limits.max-time-seconds (3600) + execution.stale-job-grace-seconds (240) + solve-queue-timeout (300) + margin (120):
-      # (3600 + 240 + 300 + 120) * 1000 = 4260000. A smaller value lets the broker evict the consumer during a long solve.
-      max-poll-interval-ms: ${PLAN_KAFKA_MAX_POLL_INTERVAL_MS:4260000}
+      # Empty = derived at startup (PlanKafkaEnvironmentPostProcessor):
+      #   consumers            = limits.max-concurrent-solves (default max(1, cpus / max-workers))
+      #   max-poll-interval-ms = (limits.max-time-seconds + stale-job-grace + solve-queue-timeout + 120) * 1000 = 4260000 with defaults
+      # An explicit value below (max-time-seconds + stale-job-grace) * 1000, or partitions < consumers, stops the startup.
+      consumers: ${PLAN_KAFKA_CONSUMERS:}
+      max-poll-interval-ms: ${PLAN_KAFKA_MAX_POLL_INTERVAL_MS:}
+      jobs-topic-partitions: ${PLAN_KAFKA_JOBS_TOPIC_PARTITIONS:8}   # must be >= consumers of one instance (sum over instances for full use)
+      jobs-topic-replicas: ${PLAN_KAFKA_JOBS_TOPIC_REPLICAS:1}
       log-max-poll-interval-ms: ${PLAN_KAFKA_LOG_MAX_POLL_INTERVAL_MS:300000}
       send-timeout-ms: ${PLAN_KAFKA_SEND_TIMEOUT_MS:15000}
       max-block-ms: ${PLAN_KAFKA_MAX_BLOCK_MS:5000}
@@ -128,6 +140,10 @@ app:
       stop-poll-interval-ms: 1000
       redispatch-grace-seconds: 300   # a CREATED job is republished only when its last dispatch is older than this
       max-dispatch-attempts: 5        # then the job fails with DISPATCH_FAILED
+      lease-seconds: ${PLAN_JOB_LEASE_SECONDS:60}
+      heartbeat-ms: ${PLAN_JOB_HEARTBEAT_MS:15000}
+      max-run-attempts: ${PLAN_JOB_MAX_RUN_ATTEMPTS:2}
+      hard-timeout-grace-seconds: ${PLAN_JOB_HARD_TIMEOUT_GRACE_SECONDS:60}
       shutdown-wait-seconds: 20       # keep below spring.lifecycle.timeout-per-shutdown-phase
     limits:
       # -------------------------------------------------------------------
