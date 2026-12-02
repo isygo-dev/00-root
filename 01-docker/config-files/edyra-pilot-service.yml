@@ -29,12 +29,24 @@ springdoc:
 spring:
   cloud:
     openfeign:
+      client:
+        config:
+          plan-job:                  # the Plan job client (contextId): explicit timeouts, the refresh holds a DB lock meanwhile
+            connect-timeout: 5000
+            read-timeout: 120000
       compression:                 # large Plan submit/result payloads (Spring Cloud 2022.0.x key)
         request:
           enabled: true
           min-request-size: 2048
         response:
           enabled: true
+  jpa:
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50          # a plan run inserts 1,000-3,000 slots: send them in batches
+        order_inserts: true
+        order_updates: true
   kafka:
     topics:
       plan-jobs-events: ${PLAN_KAFKA_JOBS_EVENTS_TOPIC:isygo.plan.jobs.events}
