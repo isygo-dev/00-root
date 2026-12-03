@@ -327,7 +327,7 @@ app:
       # Logging can add formatting and I/O overhead.
       # Default: false | Fast profile: false to avoid search-log formatting and I/O overhead.
       # Enable temporarily when diagnosing solver behavior.
-      log-search-progress: false
+      log-search-progress: true
 
       # true = stop after the first feasible plan: lowest time-to-first-plan, lower quality.
       # false = continue optimization until a time/gap/other stop condition.
