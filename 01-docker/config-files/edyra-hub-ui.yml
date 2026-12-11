@@ -2,6 +2,12 @@ server:
   #valid range 0–65535
   port: 60606
 
+  servlet:
+    session:
+      cookie:
+        name: edyra-hub
+        path: /
+
 eureka:
   client:
     serviceUrl:

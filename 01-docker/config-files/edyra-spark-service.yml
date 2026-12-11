@@ -35,6 +35,9 @@ spring:
   cache:
     jcache:
       provider: com.hazelcast.cache.HazelcastMemberCachingProvider
+  jpa:
+    hibernate:
+      ddl-auto: update #create #update #validate #create-drop
   datasource:
     url: jdbc:postgresql://localhost:5432/postgres?currentSchema=edyra-spark
   flyway:

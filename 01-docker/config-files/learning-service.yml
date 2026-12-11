@@ -32,6 +32,9 @@ spring:
       - org.springframework.boot.autoconfigure.data.cassandra.CassandraDataAutoConfiguration
       - org.springframework.boot.autoconfigure.data.cassandra.CassandraReactiveDataAutoConfiguration
       - org.springframework.boot.autoconfigure.cassandra.CassandraAutoConfiguration
+  jpa:
+    hibernate:
+      ddl-auto: update #create #update #validate #create-drop
   datasource:
     url: jdbc:postgresql://postgres:5432/postgres?currentSchema=lms
   flyway:

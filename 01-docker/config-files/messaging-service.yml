@@ -40,6 +40,9 @@ spring:
       value-deserializer: org.apache.kafka.common.serialization.ByteArraySerializer
       key-deserializer: org.apache.kafka.common.serialization.ByteArraySerializer
 
+  jpa:
+    hibernate:
+      ddl-auto: update #create #update #validate #create-drop
   datasource:
     url: jdbc:postgresql://localhost:5432/postgres?currentSchema=mms
   flyway:

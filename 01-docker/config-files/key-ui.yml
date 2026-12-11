@@ -2,6 +2,12 @@ server:
   #valid range 0–65535
   port: 50603
 
+  servlet:
+    session:
+      cookie:
+        name: key-ui
+        path: /
+
 eureka:
   client:
     serviceUrl:

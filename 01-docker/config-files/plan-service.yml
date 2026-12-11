@@ -76,6 +76,9 @@ spring:
       value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
       key-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
 
+  jpa:
+    hibernate:
+      ddl-auto: update #create #update #validate #create-drop
   datasource:
     url: jdbc:postgresql://localhost:5432/postgres?currentSchema=plan
     hikari:

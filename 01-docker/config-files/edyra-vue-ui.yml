@@ -2,6 +2,12 @@ server:
   #valid range 0–65535
   port: 60602
 
+  servlet:
+    session:
+      cookie:
+        name: edyra-vue
+        path: /
+
 eureka:
   client:
     serviceUrl:

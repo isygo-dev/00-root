@@ -36,6 +36,9 @@ spring:
     topics:
       rpm-asso-account: to-rpm-asso-account
       hrm-asso-account: to-hrm-asso-account
+  jpa:
+    hibernate:
+      ddl-auto: update #create #update #validate #create-drop
   datasource:
     url: jdbc:postgresql://postgres:5432/postgres?currentSchema=rpm #rpm
   flyway:

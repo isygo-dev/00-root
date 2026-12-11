@@ -71,7 +71,6 @@ spring:
       max-lifetime: 1800000
   jpa:
     hibernate:
-      ddl-auto: update #create #update #validate #create-drop
       naming:
         implicit-strategy: org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyHbmImpl
         physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl

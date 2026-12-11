@@ -2,6 +2,12 @@ server:
   #valid range 0–65535
   port: 50617
 
+  servlet:
+    session:
+      cookie:
+        name: plan-ui
+        path: /
+
 eureka:
   client:
     serviceUrl:
