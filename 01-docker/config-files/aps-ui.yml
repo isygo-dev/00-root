@@ -1,6 +1,6 @@
 server:
   #valid range 0–65535
-  port: 50620
+  port: 40620
 
   servlet:
     session:

@@ -4,8 +4,8 @@ server:
     enabled: true
     mime-types: application/json
     min-response-size: 2048
-  #valid range 0–65535
-  port: 50417
+  # keep below 49152 (Windows ephemeral port range) to avoid random "port already in use" after reboot
+  port: 40417
 
 eureka:
   client:

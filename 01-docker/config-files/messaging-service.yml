@@ -1,6 +1,6 @@
 server:
   #valid range 0–65535
-  port: 50404
+  port: 40404
 
 eureka:
   client:
