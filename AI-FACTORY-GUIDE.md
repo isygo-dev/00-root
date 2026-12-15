@@ -962,6 +962,9 @@ La dernière commande doit afficher `35,32,65` (`# A`) pour `AGENTS.md` et `45,4
 
 Dans un projet Spring Boot de test (voir §7), lancer `opencode` à la racine, puis :
 
+> ⏱ **La toute première requête est très lente (mesuré : « hello » ≈ 8 à 10 minutes).** OpenCode envoie à chaque début de session un prompt d'environ **7 400 tokens** (instructions, définitions des outils, MCP) ; sur ce CPU, la lecture du prompt tourne à ~14 tokens/s. Ne pas relancer ni fermer pendant ce temps : Ollama garde ensuite ce préfixe en cache (`OLLAMA_KEEP_ALIVE=1h`) et les requêtes suivantes ne traitent que les nouveaux tokens. Suivi côté serveur [MobaXterm] : `journalctl -u ollama -f | grep prompt`. Réchauffer le cache après chaque redémarrage du serveur en envoyant un premier message court.
+
+
 1. `/models` : `ollama/qwen3-coder:30b` est listé et sélectionné.
 2. Demander : « Liste les outils MCP disponibles » : `web_search` et `web_fetch` apparaissent (sinon : `opencode mcp list`, et le tunnel du §6.1).
 3. Demander : « Cherche la dernière version stable de Spring Boot et cite ta source » : l'agent appelle `web_search` puis `web_fetch` (compter quelques minutes).
@@ -1064,12 +1067,66 @@ Un modèle local n'égale pas Claude ; on compense par la méthode. Dans l'ordre
 1. **Étapes très petites.** `/plan` impose 5 à 8 étapes testables. Si l'agent dérive en `/build`, découper l'étape en deux dans `docs/plans/<slug>.md` et relancer.
 2. **Tests d'abord.** Règle de `AGENTS.md` : le test précède le code. Un échec concret collé dans `opencode` se corrige bien mieux qu'une consigne vague.
 3. **Imiter l'existant.** Dans chaque étape du plan : « fais comme `X.java` ». Au besoin, ajouter à `AGENTS.md` 2 ou 3 classes de référence (contrôleur, service, test) avec leur chemin.
-4. **Contexte court.** Une tâche = une session `opencode`. Quitter et relancer entre deux fonctionnalités ; sur CPU, un contexte long ralentit fortement chaque réponse.
+4. **Contexte court.** Une tâche = une session `opencode` ; sur CPU, un contexte long ralentit fortement chaque réponse. Chaque nouvelle session peut coûter plusieurs minutes de lecture du prompt initial (voir §10.1) : ne pas relancer à la légère.
 5. **Garder le modèle chargé.** `OLLAMA_KEEP_ALIVE=1h` évite le rechargement de 19 Go à chaque pause.
 6. **Modèle de repli** si trop lent ou si les appels d'outils échouent : `gpt-oss:20b` (§3). Un seul modèle est chargé à la fois (`OLLAMA_MAX_LOADED_MODELS=1`) : changer de modèle recharge le nouveau.
 7. **Garde-fous inchangés** : validation humaine de la spec, du plan, des diffs, et tests lancés par vous avant tout commit.
 
 Versions figées pour reproduire une installation : `requirements.lock` (factory-tools), version d'OpenCode notée au §6.2, taille/digest du modèle notés au §3. Ne mettre à jour qu'une brique à la fois, puis rejouer la checklist du §9.
+
+### 10.1 Accélérer l'agent sur ce CPU
+
+Mesures faites sur ce matériel (i7-10510U, `qwen3-coder:30b`, contexte 32k) : **génération ≈ 7,9 tokens/s**, **lecture du prompt ≈ 14 à 26 tokens/s**. Une session OpenCode envoie un prompt initial d'environ **7 400 tokens** : **chaque 1 000 tokens de prompt coûte ≈ 40 à 70 s**. Le levier principal est donc de réduire ce prompt. Pistes, par ordre d'intérêt :
+
+1. **Réduire le prompt initial (à mesurer).** Le schéma de configuration d'OpenCode 2.5.1 (`https://opencode.ai/config.json`) permet, par agent, un prompt système court (`system`) et des permissions (`permissions`). Piste : donner à `po`, `architect` et `dev` (§6.5) un `system` court, et refuser les outils inutiles. Non vérifié : la v2 retire-t-elle du prompt les outils refusés, et de combien de tokens ? Mesurer après chaque changement, côté serveur :
+
+> 🐧 **Où : MobaXterm → session SSH du serveur IA** (prompt `ai-factory@...:~$`)
+
+```bash
+journalctl -u ollama --no-pager -n 300 | grep 'task.n_tokens' | tail -3     # taille du prompt de la dernière requête
+journalctl -u ollama -f | grep 'prompt processing'                           # progression en direct
+```
+
+2. **Vérifier que le processeur ne baisse pas sa fréquence** (portable 15 W qui chauffe). Pendant une génération :
+
+> 🐧 **Où : MobaXterm → session SSH du serveur IA** (prompt `ai-factory@...:~$`)
+
+```bash
+powerprofilesctl get                       # si la commande existe : passer en « performance »
+sudo powerprofilesctl set performance
+grep MHz /proc/cpuinfo | head -4           # à comparer au maximum de 4,9 GHz
+```
+
+   Poser le portable à plat, ventilation dégagée, capot ouvert.
+
+3. **Libérer RAM et CPU : démarrer en mode texte** si l'installation a une interface graphique (`gnome-shell`/`gdm` visibles dans `top`). Gain modeste, gratuit :
+
+> 🐧 **Où : MobaXterm → session SSH du serveur IA** (prompt `ai-factory@...:~$`)
+
+```bash
+sudo systemctl set-default multi-user.target && sudo reboot
+```
+
+Revenir à l'interface graphique :
+
+> 🐧 **Où : MobaXterm → session SSH du serveur IA** (prompt `ai-factory@...:~$`)
+
+```bash
+systemctl get-default                          # graphical.target = interface ; multi-user.target = mode texte
+sudo systemctl set-default graphical.target    # rétablit l'interface au prochain démarrage
+sudo reboot
+# sans redémarrer, pour cette session seulement (le mode par défaut ne change pas) :
+# sudo systemctl start graphical.target
+```
+
+4. **Limiter les requêtes inutiles.**
+   - Garder `AGENTS.md` très court (il est renvoyé à chaque début de session).
+   - Ne pas activer `"warming": true` (requêtes en arrière-plan qui occupent le CPU) ; il est désactivé par défaut.
+   - Éviter `/compact` et les très longues sessions : une compaction relit tout l'historique.
+   - Ne jamais renvoyer un message pendant qu'une requête est en cours : le serveur ne traite qu'une requête à la fois (`NUM_PARALLEL=1`).
+5. **Changer de modèle (dernier recours)** : `gpt-oss:20b` (§3) ou un modèle plus petit lisent le prompt plus vite mais appellent moins bien les outils. Mesurer avec `--verbose` avant d'abandonner Qwen, qui a réussi le test d'appel d'outils.
+
+Limite à retenir : ce CPU ne dépassera pas environ 15 à 25 tokens/s en lecture. Même avec un prompt de 3 000 tokens, la première requête prendra encore 2 à 4 minutes. L'agent convient à des tâches ciblées de quelques étapes, pas à un usage interactif rapide.
 
 ## 11. Limites connues (à lire avant usage réel sur EDYRA)
 
