@@ -62,14 +62,17 @@ spring:
     properties:
       org:
         quartz:
+          scheduler:
+            instanceId: AUTO
           jobStore:
+            isClustered: true
             useProperties: true
             class: org.springframework.scheduling.quartz.LocalDataSourceJobStore
             driverDelegateClass: org.quartz.impl.jdbcjobstore.PostgreSQLDelegate
             tablePrefix: QRTZ_
     auto-startup: true
     job-store-type: jdbc  #memory jdbc
-    overwrite-existing-jobs: false
+    overwrite-existing-jobs: true
     scheduler-name: quartzScheduler
     startup-delay: 30s
     wait-for-jobs-to-complete-on-shutdown: false
@@ -81,11 +84,38 @@ app:
     cache:
       expiry-minutes: 30
       maximum-size: 10000
+      key-ttl-seconds: 60          # parsed-key cache time to live, 0 disables it
+    crypto:
+      allow-rsa-pkcs1: false       # RSAES-PKCS1-v1_5 on new encryptions
+      allow-rsa-oaep-sha1: false   # RSAES-OAEP-SHA-1 on new encryptions
+      envelope-v2: false           # self-describing ciphertext envelope + AAD v2 (enable once all nodes run this version)
+    deletion:
+      default-window-days: 7       # AWS uses 30
+    audit:
+      retention-days: 0            # 0 keeps every audit row; usage stats count the retained rows only
+      purge-batch-size: 1000
+    multi-region:
+      enabled: true
 
   quartz:
     password:
       check-period-day: 1
       less-remaining-days: 7
+    kms:
+      deletion-cron: "0 0 0 * * ?"
+      expiry-cron: "0 0 1 * * ?"
+      rotation-cron: "0 0 2 * * ?"
+      audit-purge-cron: "0 30 3 * * ?"
+
+  security:
+    fail-fast: false               # true: refuse to start with a missing/default HMAC key or a weak JWT secret
+    strict-perimeter: false        # true: only public/auth/internally signed routes are open, the rest needs authentication
+    expose-api-docs: false         # only used with strict-perimeter
+
+  cors:
+    allowed-origins: "*"           # restrict to the front-end origins in production
+    allowed-methods: "*"
+    allowed-headers: "*"
 
   feign:
     api:
