@@ -12,6 +12,8 @@ camel:
     routes-include-pattern: classpath:camel/*.xml #file:camel/*.xml
 
 logging:
+  pattern:
+    level: "%5p [%X{requestId:-}] [%X{tenant:-}|%X{keyId:-}|%X{kmsAction:-}]"   # request, tenant, key and operation on every log line
   level:
     eu.isygoit: INFO
     org.apache.camel: INFO
@@ -97,6 +99,23 @@ app:
       purge-batch-size: 1000
     multi-region:
       enabled: true
+    list-keys:
+      reduced: false               # true: listKeys entries only keyId + keyWrn
+    usage-counters:
+      enabled: false               # true: key usage stats read batched counters instead of scanning the audit
+      flush-seconds: 10
+    error-body:
+      enabled: false               # true: error responses are {code, message, requestId, exception, hint, timestamp, path}
+      include-details: false       # development only: adds the root cause and the first stack frames
+    key-expiry:
+      notification:
+        recipients: ""             # comma separated e-mail addresses; empty = no e-mail (log + audit only)
+    key-material:
+      legacy-column-write: true    # false: stop writing the copy of the material on the key row (after the backfill)
+      backfill-on-startup: false   # one-shot: create the missing key version rows of legacy keys
+    custom-key-store:
+      simulation:
+        enabled: true              # in-memory HSM/external key manager simulation; set false outside dev/demo
     service-keys:
       enabled: false               # POST /api/v1/private/kms/service-keys/{service}
     quota:                         # 0 = unlimited / disabled
@@ -120,6 +139,7 @@ app:
       allow-keys-without-policy: true
     access:
       trust-client-claims: true    # false: ignore isAdmin/authorities sent in the /access request body
+      require-trusted-caller: false  # true: claims honored only when X-API-KEY equals app.feign.api.internal-key
     master-key:
       required: false              # true: refuse to start without a master key
       migrate-on-startup: false    # set to true once to rewrite every stored secret with the active master key, then unset
