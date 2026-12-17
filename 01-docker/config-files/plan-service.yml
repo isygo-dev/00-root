@@ -116,7 +116,14 @@ app:
       domain: true
       user: true
   security:
-    cors-allowed-origins: http://localhost:8080,http://localhost:3000
+    fail-fast: false
+    strict-perimeter: true         # only public/auth/internally signed routes and public-paths are open, the rest needs authentication
+    expose-api-docs: true
+    public-paths: /actuator/health,/actuator/health/**,/actuator/info,/error
+  cors:
+    allowed-origins: http://localhost:8080,http://localhost:3000   # never '*'
+    allowed-methods: GET,POST,PUT,DELETE,OPTIONS
+    allowed-headers: Authorization,Content-Type,Accept,X-Requested-With
   plan:
     kafka:
       # Empty = derived at startup (PlanKafkaEnvironmentPostProcessor):

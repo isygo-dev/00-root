@@ -96,6 +96,7 @@ app:
     fail-fast: false               # true: refuse to start with a missing/default HMAC key or a weak JWT secret
     strict-perimeter: false        # true: only public/auth/internally signed routes are open, the rest needs authentication
     expose-api-docs: false         # only used with strict-perimeter
+    public-paths: ""                # comma separated extra routes open in strict perimeter mode (health probes...)
 
   cors:
     allowed-origins: "*"           # restrict to the front-end origins in production
