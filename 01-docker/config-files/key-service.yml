@@ -90,12 +90,31 @@ app:
       allow-rsa-oaep-sha1: false   # RSAES-OAEP-SHA-1 on new encryptions
       envelope-v2: false           # self-describing ciphertext envelope + AAD v2 (enable once all nodes run this version)
     deletion:
+      enforce-waiting-period: false  # true: permanent deletion only after the pending window
       default-window-days: 30     # 7 to 30 days (AWS default: 30); new schedules only
     audit:
       retention-days: 0            # 0 keeps every audit row; usage stats count the retained rows only
       purge-batch-size: 1000
     multi-region:
       enabled: true
+    service-keys:
+      enabled: false               # POST /api/v1/private/kms/service-keys/{service}
+    quota:                         # 0 = unlimited / disabled
+      max-keys: 0
+      max-aliases: 0
+      max-grants-per-key: 0
+      requests-per-second: 0       # per tenant, local to the node (429 + Retry-After)
+      crypto-requests-per-second: 0
+    limits:
+      max-tags-per-key: 50         # 0 = unlimited
+    alias:
+      require-prefix: false        # true: new aliases must be named alias/<name>
+    rotation:
+      min-period-days: 90          # automatic rotation period bounds (AWS KMS: 90-2560)
+      max-period-days: 2560
+      allow-asymmetric: false      # WAMS extension: allow automatic rotation of asymmetric/HMAC keys
+      on-demand-limit: 10          # on-demand rotations per key (0 = unlimited)
+      list-only-rotation-events: true  # listKeyRotations excludes the initial version
     authz:
       mode: permissive             # off | permissive (log/audit WOULD_DENY, never blocks) | enforce (HTTP 403)
       allow-keys-without-policy: true
