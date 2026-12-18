@@ -24,7 +24,7 @@
 --       WHERE tenant = 'super-tenant'
 --         AND machine_id IN (SELECT id FROM "plan-workforce".t_machine WHERE tenant = 'super-tenant' AND code = 'LASER-01');
 --     UPDATE "plan-workforce".t_workforce_schedule SET allow_uncovered_needs = true
---       WHERE tenant = 'super-tenant' AND code LIKE 'FACTORY-WEEK-%';
+--       WHERE tenant = 'super-tenant' AND code LIKE 'FAC-WEEK-%';
 --   With allow_uncovered_needs = false the same requirement blocks generation with NO_QUALIFIED_MACHINE_OPERATOR.
 
 BEGIN;
@@ -138,13 +138,29 @@ DELETE FROM "plan-workforce".t_employee_profile_history
 WHERE employee_id IN (SELECT id FROM tmp_scope_employee);
 DELETE FROM "plan-workforce".t_employee_file
 WHERE id IN (SELECT id FROM tmp_scope_employee);
-DELETE FROM "plan-workforce".t_employee_linked_file
-WHERE tenant = 'super-tenant' AND linked_entity_code IN (SELECT code FROM tmp_scope_employee);
+-- Linked files reference the owning employee by code; the join column name is resolved from the catalog.
+DO $cleanup$
+DECLARE
+    owner_column text;
+BEGIN
+    SELECT column_name INTO owner_column
+    FROM information_schema.columns
+    WHERE table_schema = 'plan-workforce' AND table_name = 't_employee_linked_file'
+      AND lower(trim(column_name)) = 'employee';
+    IF owner_column IS NOT NULL THEN
+        EXECUTE format('DELETE FROM "plan-workforce".t_employee_linked_file WHERE tenant = %L AND %I IN (SELECT code FROM tmp_scope_employee)',
+                       'super-tenant', owner_column);
+    END IF;
+END;
+$cleanup$;
 DELETE FROM "plan-workforce".t_team_member WHERE team_id IN (SELECT id FROM tmp_scope_team);
 DELETE FROM "plan-workforce".t_position_skill WHERE position_id IN (SELECT id FROM tmp_scope_position);
 DELETE FROM "plan-workforce".t_team WHERE id IN (SELECT id FROM tmp_scope_team);
 DELETE FROM "plan-workforce".t_employee WHERE id IN (SELECT id FROM tmp_scope_employee);
 DELETE FROM "plan-workforce".t_position WHERE id IN (SELECT id FROM tmp_scope_position);
+DELETE FROM "plan-workforce".t_shift_template_break
+WHERE shift_template_id IN (SELECT id FROM "plan-workforce".t_shift_template
+                            WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM tmp_scope_site));
 DELETE FROM "plan-workforce".t_shift_template
 WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM tmp_scope_site);
 DELETE FROM "plan-workforce".t_qualification WHERE tenant = 'super-tenant' AND code IN ('WELD-CERT', 'SAFETY-TRAINING', 'LASER-CERT');
@@ -341,6 +357,21 @@ FROM (VALUES
     ('Night Shift', 'NIGHT', TIME '22:00', TIME '06:00')
 ) AS shift(name, category, start_time, end_time)
 JOIN "plan-workforce".t_site site ON site.tenant = 'super-tenant' AND site.code = 'PLANT-LYON';
+
+-- Scheduled breaks per shift (several per shift are possible). Their total equals the shift's pause_minutes (30).
+-- The night break at 00:30 falls after midnight of the 22:00-06:00 shift.
+INSERT INTO "plan-workforce".t_shift_template_break (shift_template_id, order_index, start_time, end_time)
+SELECT shift.id, shift_break.order_index, shift_break.start_time, shift_break.end_time
+FROM (VALUES
+    ('Morning Shift', 0, TIME '10:00', TIME '10:15'),
+    ('Morning Shift', 1, TIME '12:00', TIME '12:15'),
+    ('Afternoon Shift', 0, TIME '16:00', TIME '16:15'),
+    ('Afternoon Shift', 1, TIME '18:00', TIME '18:15'),
+    ('Night Shift', 0, TIME '00:30', TIME '01:00')
+) AS shift_break(shift_name, order_index, start_time, end_time)
+JOIN "plan-workforce".t_shift_template shift
+    ON shift.tenant = 'super-tenant' AND shift.name = shift_break.shift_name
+   AND shift.site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = 'super-tenant' AND code = 'PLANT-LYON');
 
 -- Rules and contracts ------------------------------------------------------------------------------------------
 INSERT INTO "plan-workforce".t_workforce_rule_set
@@ -581,7 +612,7 @@ INSERT INTO "plan-workforce".t_workforce_schedule
     (id, tenant, code, site_id, rule_set_id, start_date, end_date, status, engine,
      max_time_seconds, seed, generation_attempt, allow_uncovered_needs, create_date, created_by, update_date, updated_by)
 SELECT nextval('"plan-workforce".workforce_schedule_sequence'), 'super-tenant',
-       'FACTORY-WEEK-' || to_char(week.week_start, 'YYYYMMDD'),
+       'FAC-WEEK-' || to_char(week.week_start, 'YYYYMMDD'),
        site.id, rule_set.id, week.week_start, week.week_start + 6, 'DRAFT', 'cp_sat',
        60, 0, 0, false, CURRENT_TIMESTAMP, 'demo.seed', CURRENT_TIMESTAMP, 'demo.seed'
 FROM "plan-workforce".t_site site
@@ -605,7 +636,7 @@ BEGIN
     INTO demo_schedule_id, demo_schedule_status
     FROM "plan-workforce".t_workforce_schedule
     WHERE tenant = 'super-tenant'
-      AND code = 'FACTORY-WEEK-' || to_char(demo_week_start, 'YYYYMMDD');
+      AND code = 'FAC-WEEK-' || to_char(demo_week_start, 'YYYYMMDD');
 
     IF demo_schedule_id IS NULL THEN
         RAISE EXCEPTION 'Factory demo schedule was not created for week starting %.', demo_week_start;
@@ -681,4 +712,4 @@ SELECT schedule.id AS schedule_id, schedule.code AS schedule_code, schedule.stat
 FROM "plan-workforce".t_workforce_schedule schedule
 JOIN "plan-workforce".t_site site ON site.id = schedule.site_id
 WHERE schedule.tenant = 'super-tenant'
-  AND schedule.code = 'FACTORY-WEEK-' || to_char(date_trunc('week', CURRENT_DATE)::date + 7, 'YYYYMMDD');
+  AND schedule.code = 'FAC-WEEK-' || to_char(date_trunc('week', CURRENT_DATE)::date + 7, 'YYYYMMDD');

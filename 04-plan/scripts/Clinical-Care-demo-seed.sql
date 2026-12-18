@@ -114,13 +114,29 @@ DELETE FROM "plan-workforce".t_employee_profile_history
 WHERE employee_id IN (SELECT id FROM tmp_scope_employee);
 DELETE FROM "plan-workforce".t_employee_file
 WHERE id IN (SELECT id FROM tmp_scope_employee);
-DELETE FROM "plan-workforce".t_employee_linked_file
-WHERE tenant = 'super-tenant' AND linked_entity_code IN (SELECT code FROM tmp_scope_employee);
+-- Linked files reference the owning employee by code; the join column name is resolved from the catalog.
+DO $cleanup$
+DECLARE
+    owner_column text;
+BEGIN
+    SELECT column_name INTO owner_column
+    FROM information_schema.columns
+    WHERE table_schema = 'plan-workforce' AND table_name = 't_employee_linked_file'
+      AND lower(trim(column_name)) = 'employee';
+    IF owner_column IS NOT NULL THEN
+        EXECUTE format('DELETE FROM "plan-workforce".t_employee_linked_file WHERE tenant = %L AND %I IN (SELECT code FROM tmp_scope_employee)',
+                       'super-tenant', owner_column);
+    END IF;
+END;
+$cleanup$;
 DELETE FROM "plan-workforce".t_team_member WHERE team_id IN (SELECT id FROM tmp_scope_team);
 DELETE FROM "plan-workforce".t_position_skill WHERE position_id IN (SELECT id FROM tmp_scope_position);
 DELETE FROM "plan-workforce".t_team WHERE id IN (SELECT id FROM tmp_scope_team);
 DELETE FROM "plan-workforce".t_employee WHERE id IN (SELECT id FROM tmp_scope_employee);
 DELETE FROM "plan-workforce".t_position WHERE id IN (SELECT id FROM tmp_scope_position);
+DELETE FROM "plan-workforce".t_shift_template_break
+WHERE shift_template_id IN (SELECT id FROM "plan-workforce".t_shift_template
+                            WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM tmp_scope_site));
 DELETE FROM "plan-workforce".t_shift_template
 WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM tmp_scope_site);
 DELETE FROM "plan-workforce".t_qualification WHERE tenant = 'super-tenant' AND code IN ('RN-LICENSE', 'BLS-CERT', 'FIRST-AID-CERT');
@@ -257,6 +273,17 @@ FROM (VALUES
     ('Evening Shift', 'EVENING', TIME '15:00', TIME '23:00')
 ) AS shift(name, category, start_time, end_time)
 JOIN "plan-workforce".t_site site ON site.tenant = 'super-tenant' AND site.code = 'NORTH-CLINIC';
+
+-- Scheduled break per shift; the duration equals the shift's pause_minutes (30).
+INSERT INTO "plan-workforce".t_shift_template_break (shift_template_id, order_index, start_time, end_time)
+SELECT shift.id, shift_break.order_index, shift_break.start_time, shift_break.end_time
+FROM (VALUES
+    ('Day Shift', 0, TIME '11:30', TIME '12:00'),
+    ('Evening Shift', 0, TIME '19:00', TIME '19:30')
+) AS shift_break(shift_name, order_index, start_time, end_time)
+JOIN "plan-workforce".t_shift_template shift
+    ON shift.tenant = 'super-tenant' AND shift.name = shift_break.shift_name
+   AND shift.site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = 'super-tenant' AND code = 'NORTH-CLINIC');
 
 INSERT INTO "plan-workforce".t_workforce_rule_set
     (id, tenant, code, name, rule_set_version, indicative, locked, active,
