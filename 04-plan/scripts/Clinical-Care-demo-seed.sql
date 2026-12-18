@@ -2,6 +2,9 @@
 -- Run after the workforce application has created the "plan-workforce" schema and tables.
 -- All table and sequence references are qualified with the "plan-workforce" schema.
 -- The script only replaces records owned by tenant "super-tenant".
+-- Coexistence: cleanup is scoped to site NORTH-CLINIC and to this dataset's own skills, qualifications, leave types and rule set,
+-- so Factory-Workforce-demo-seed.sql (site PLANT-LYON) can be loaded in the same tenant and the two schedules worked in parallel.
+-- Aligned with the machine/team scheduling model: machine tables are cleaned and schedules set allow_uncovered_needs.
 
 BEGIN;
 
@@ -24,60 +27,106 @@ SELECT setval('"plan-workforce".workforce_calendar_sequence', GREATEST((SELECT l
 SELECT setval('"plan-workforce".coverage_requirement_sequence', GREATEST((SELECT last_value FROM "plan-workforce".coverage_requirement_sequence), COALESCE((SELECT MAX(id) FROM "plan-workforce".t_coverage_requirement), 1)), true);
 SELECT setval('"plan-workforce".workforce_schedule_sequence', GREATEST((SELECT last_value FROM "plan-workforce".workforce_schedule_sequence), COALESCE((SELECT MAX(id) FROM "plan-workforce".t_workforce_schedule), 1)), true);
 SELECT setval('"plan-workforce".schedule_assignment_sequence', GREATEST((SELECT last_value FROM "plan-workforce".schedule_assignment_sequence), COALESCE((SELECT MAX(id) FROM "plan-workforce".t_schedule_assignment), 1)), true);
+SELECT setval('"plan-workforce".machine_sequence', GREATEST((SELECT last_value FROM "plan-workforce".machine_sequence), COALESCE((SELECT MAX(id) FROM "plan-workforce".t_machine), 1)), true);
+SELECT setval('"plan-workforce".machine_shift_requirement_sequence', GREATEST((SELECT last_value FROM "plan-workforce".machine_shift_requirement_sequence), COALESCE((SELECT MAX(id) FROM "plan-workforce".t_machine_shift_requirement), 1)), true);
 
--- Remove demo-owned rows in foreign-key order so the script can be rerun safely.
-DELETE FROM "plan-workforce".t_schedule_assignment WHERE tenant = 'super-tenant';
-DELETE FROM "plan-workforce".t_schedule_finding WHERE tenant = 'super-tenant';
+-- Remove only the rows owned by this dataset (site NORTH-CLINIC) so other datasets of the same tenant keep working.
+-- Tenant-wide reference data (skills, qualifications, leave types, rule set) is removed by this dataset's own codes.
+CREATE TEMPORARY TABLE tmp_scope_site ON COMMIT DROP AS
+SELECT id FROM "plan-workforce".t_site WHERE tenant = 'super-tenant' AND code = 'NORTH-CLINIC';
+CREATE TEMPORARY TABLE tmp_scope_employee ON COMMIT DROP AS
+SELECT id, code FROM "plan-workforce".t_employee
+WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM tmp_scope_site);
+CREATE TEMPORARY TABLE tmp_scope_schedule ON COMMIT DROP AS
+SELECT id FROM "plan-workforce".t_workforce_schedule
+WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM tmp_scope_site);
+CREATE TEMPORARY TABLE tmp_scope_machine_requirement ON COMMIT DROP AS
+SELECT requirement.id FROM "plan-workforce".t_machine_shift_requirement requirement
+JOIN "plan-workforce".t_machine machine ON machine.id = requirement.machine_id
+WHERE requirement.tenant = 'super-tenant' AND machine.site_id IN (SELECT id FROM tmp_scope_site);
+CREATE TEMPORARY TABLE tmp_scope_coverage ON COMMIT DROP AS
+SELECT id FROM "plan-workforce".t_coverage_requirement
+WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM tmp_scope_site);
+CREATE TEMPORARY TABLE tmp_scope_leave ON COMMIT DROP AS
+SELECT id FROM "plan-workforce".t_leave_request
+WHERE tenant = 'super-tenant' AND employee_id IN (SELECT id FROM tmp_scope_employee);
+CREATE TEMPORARY TABLE tmp_scope_team ON COMMIT DROP AS
+SELECT id FROM "plan-workforce".t_team
+WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM tmp_scope_site);
+CREATE TEMPORARY TABLE tmp_scope_position ON COMMIT DROP AS
+SELECT id FROM "plan-workforce".t_position
+WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM tmp_scope_site);
+
+DELETE FROM "plan-workforce".t_schedule_assignment
+WHERE tenant = 'super-tenant' AND schedule_id IN (SELECT id FROM tmp_scope_schedule);
+DELETE FROM "plan-workforce".t_schedule_finding
+WHERE tenant = 'super-tenant' AND schedule_id IN (SELECT id FROM tmp_scope_schedule);
 DELETE FROM "plan-workforce".t_workforce_publication_notification
 WHERE publication_id IN (
-    SELECT id FROM "plan-workforce".t_workforce_schedule_publication WHERE tenant = 'super-tenant'
+    SELECT id FROM "plan-workforce".t_workforce_schedule_publication
+    WHERE tenant = 'super-tenant' AND schedule_id IN (SELECT id FROM tmp_scope_schedule)
 );
-DELETE FROM "plan-workforce".t_workforce_schedule_publication WHERE tenant = 'super-tenant';
+DELETE FROM "plan-workforce".t_workforce_schedule_publication
+WHERE tenant = 'super-tenant' AND schedule_id IN (SELECT id FROM tmp_scope_schedule);
 DELETE FROM "plan-workforce".t_workforce_schedule_assignment_audit
-WHERE schedule_id IN (SELECT id FROM "plan-workforce".t_workforce_schedule WHERE tenant = 'super-tenant');
+WHERE schedule_id IN (SELECT id FROM tmp_scope_schedule);
 DELETE FROM "plan-workforce".t_workforce_schedule_scenario_job
-WHERE schedule_id IN (SELECT id FROM "plan-workforce".t_workforce_schedule WHERE tenant = 'super-tenant');
+WHERE schedule_id IN (SELECT id FROM tmp_scope_schedule);
 DELETE FROM "plan-workforce".t_schedule_imported_job
-WHERE schedule_id IN (SELECT id FROM "plan-workforce".t_workforce_schedule WHERE tenant = 'super-tenant');
-DELETE FROM "plan-workforce".t_workforce_schedule WHERE tenant = 'super-tenant';
+WHERE schedule_id IN (SELECT id FROM tmp_scope_schedule);
+DELETE FROM "plan-workforce".t_workforce_schedule WHERE id IN (SELECT id FROM tmp_scope_schedule);
+
+DELETE FROM "plan-workforce".t_machine_shift_skill_need
+WHERE machine_shift_requirement_id IN (SELECT id FROM tmp_scope_machine_requirement);
+DELETE FROM "plan-workforce".t_machine_shift_qualification_need
+WHERE machine_shift_requirement_id IN (SELECT id FROM tmp_scope_machine_requirement);
+DELETE FROM "plan-workforce".t_machine_shift_requirement WHERE id IN (SELECT id FROM tmp_scope_machine_requirement);
+DELETE FROM "plan-workforce".t_machine
+WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM tmp_scope_site);
 
 DELETE FROM "plan-workforce".t_coverage_skill_need
-WHERE coverage_requirement_id IN (SELECT id FROM "plan-workforce".t_coverage_requirement WHERE tenant = 'super-tenant');
-DELETE FROM "plan-workforce".t_coverage_requirement WHERE tenant = 'super-tenant';
+WHERE coverage_requirement_id IN (SELECT id FROM tmp_scope_coverage);
+DELETE FROM "plan-workforce".t_coverage_requirement WHERE id IN (SELECT id FROM tmp_scope_coverage);
 
 DELETE FROM "plan-workforce".t_leave_request_history
-WHERE leave_request_id IN (SELECT id FROM "plan-workforce".t_leave_request WHERE tenant = 'super-tenant');
-DELETE FROM "plan-workforce".t_leave_request WHERE tenant = 'super-tenant';
-DELETE FROM "plan-workforce".t_leave_type WHERE tenant = 'super-tenant';
+WHERE leave_request_id IN (SELECT id FROM tmp_scope_leave);
+DELETE FROM "plan-workforce".t_leave_request WHERE id IN (SELECT id FROM tmp_scope_leave);
+DELETE FROM "plan-workforce".t_leave_type WHERE tenant = 'super-tenant' AND code IN ('ANNUAL', 'SICK');
 
-DELETE FROM "plan-workforce".t_employee_availability WHERE tenant = 'super-tenant';
-DELETE FROM "plan-workforce".t_employee_availability_block WHERE tenant = 'super-tenant';
-DELETE FROM "plan-workforce".t_employee_preference WHERE tenant = 'super-tenant';
-DELETE FROM "plan-workforce".t_employee_contract WHERE tenant = 'super-tenant';
+DELETE FROM "plan-workforce".t_employee_availability
+WHERE tenant = 'super-tenant' AND employee_id IN (SELECT id FROM tmp_scope_employee);
+DELETE FROM "plan-workforce".t_employee_availability_block
+WHERE tenant = 'super-tenant' AND employee_id IN (SELECT id FROM tmp_scope_employee);
+DELETE FROM "plan-workforce".t_employee_preference
+WHERE tenant = 'super-tenant' AND employee_id IN (SELECT id FROM tmp_scope_employee);
+DELETE FROM "plan-workforce".t_employee_contract
+WHERE tenant = 'super-tenant' AND employee_id IN (SELECT id FROM tmp_scope_employee);
 DELETE FROM "plan-workforce".t_workforce_rule
-WHERE rule_set_id IN (SELECT id FROM "plan-workforce".t_workforce_rule_set WHERE tenant = 'super-tenant');
-DELETE FROM "plan-workforce".t_workforce_rule_set WHERE tenant = 'super-tenant';
+WHERE rule_set_id IN (SELECT id FROM "plan-workforce".t_workforce_rule_set
+                      WHERE tenant = 'super-tenant' AND code = 'STANDARD-40H');
+DELETE FROM "plan-workforce".t_workforce_rule_set WHERE tenant = 'super-tenant' AND code = 'STANDARD-40H';
 
 DELETE FROM "plan-workforce".t_employee_skill
-WHERE employee_id IN (SELECT id FROM "plan-workforce".t_employee WHERE tenant = 'super-tenant');
+WHERE employee_id IN (SELECT id FROM tmp_scope_employee);
 DELETE FROM "plan-workforce".t_employee_qualification
-WHERE employee_id IN (SELECT id FROM "plan-workforce".t_employee WHERE tenant = 'super-tenant');
+WHERE employee_id IN (SELECT id FROM tmp_scope_employee);
 DELETE FROM "plan-workforce".t_employee_profile_history
-WHERE employee_id IN (SELECT id FROM "plan-workforce".t_employee WHERE tenant = 'super-tenant');
+WHERE employee_id IN (SELECT id FROM tmp_scope_employee);
 DELETE FROM "plan-workforce".t_employee_file
-WHERE id IN (SELECT id FROM "plan-workforce".t_employee WHERE tenant = 'super-tenant');
-DELETE FROM "plan-workforce".t_employee_linked_file WHERE tenant = 'super-tenant';
-DELETE FROM "plan-workforce".t_team_member
-WHERE team_id IN (SELECT id FROM "plan-workforce".t_team WHERE tenant = 'super-tenant');
-DELETE FROM "plan-workforce".t_position_skill
-WHERE position_id IN (SELECT id FROM "plan-workforce".t_position WHERE tenant = 'super-tenant');
-DELETE FROM "plan-workforce".t_team WHERE tenant = 'super-tenant';
-DELETE FROM "plan-workforce".t_employee WHERE tenant = 'super-tenant';
-DELETE FROM "plan-workforce".t_position WHERE tenant = 'super-tenant';
-DELETE FROM "plan-workforce".t_shift_template WHERE tenant = 'super-tenant';
-DELETE FROM "plan-workforce".t_qualification WHERE tenant = 'super-tenant';
-DELETE FROM "plan-workforce".t_skill WHERE tenant = 'super-tenant';
-DELETE FROM "plan-workforce".t_workforce_calendar_entry WHERE tenant = 'super-tenant';
+WHERE id IN (SELECT id FROM tmp_scope_employee);
+DELETE FROM "plan-workforce".t_employee_linked_file
+WHERE tenant = 'super-tenant' AND linked_entity_code IN (SELECT code FROM tmp_scope_employee);
+DELETE FROM "plan-workforce".t_team_member WHERE team_id IN (SELECT id FROM tmp_scope_team);
+DELETE FROM "plan-workforce".t_position_skill WHERE position_id IN (SELECT id FROM tmp_scope_position);
+DELETE FROM "plan-workforce".t_team WHERE id IN (SELECT id FROM tmp_scope_team);
+DELETE FROM "plan-workforce".t_employee WHERE id IN (SELECT id FROM tmp_scope_employee);
+DELETE FROM "plan-workforce".t_position WHERE id IN (SELECT id FROM tmp_scope_position);
+DELETE FROM "plan-workforce".t_shift_template
+WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM tmp_scope_site);
+DELETE FROM "plan-workforce".t_qualification WHERE tenant = 'super-tenant' AND code IN ('RN-LICENSE', 'BLS-CERT', 'FIRST-AID-CERT');
+DELETE FROM "plan-workforce".t_skill WHERE tenant = 'super-tenant' AND code IN ('BLS', 'MED-ADMIN', 'PATIENT-CARE', 'FIRST-AID');
+DELETE FROM "plan-workforce".t_workforce_calendar_entry
+WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM tmp_scope_site);
 
 INSERT INTO "plan-workforce".t_site
     (id, tenant, code, name, timezone, address, active, create_date, created_by, update_date, updated_by)
@@ -193,6 +242,7 @@ SELECT team.id, employee.id, week.week_start - 30, NULL,
        row_number() OVER (ORDER BY employee.code) - 1
 FROM "plan-workforce".t_team team
 JOIN "plan-workforce".t_employee employee ON employee.tenant = 'super-tenant'
+    AND employee.site_id = team.site_id AND employee.code LIKE 'EMP-%'
 CROSS JOIN week
 WHERE team.tenant = 'super-tenant' AND team.code = 'CLINICAL-DAY';
 
@@ -245,7 +295,7 @@ FROM "plan-workforce".t_employee employee
 JOIN "plan-workforce".t_workforce_rule_set rule_set
     ON rule_set.tenant = 'super-tenant' AND rule_set.code = 'STANDARD-40H'
 CROSS JOIN week
-WHERE employee.tenant = 'super-tenant';
+WHERE employee.tenant = 'super-tenant' AND employee.code LIKE 'EMP-%';
 
 WITH week AS (
     SELECT (date_trunc('week', CURRENT_DATE)::date + 7) AS week_start
@@ -260,7 +310,7 @@ SELECT nextval('"plan-workforce".employee_availability_sequence'), 'super-tenant
 FROM "plan-workforce".t_employee employee
 CROSS JOIN generate_series(1, 5) AS day(day_of_week)
 CROSS JOIN week
-WHERE employee.tenant = 'super-tenant';
+WHERE employee.tenant = 'super-tenant' AND employee.code LIKE 'EMP-%';
 
 WITH week AS (
     SELECT (date_trunc('week', CURRENT_DATE)::date + 7) AS week_start
@@ -372,17 +422,17 @@ JOIN "plan-workforce".t_skill skill
        WHEN 'NURSE' THEN 'BLS'
        ELSE 'PATIENT-CARE'
    END
-WHERE requirement.tenant = 'super-tenant';
+WHERE requirement.tenant = 'super-tenant' AND pos.code IN ('NURSE', 'CARE-ASSISTANT');
 
 WITH week AS (
     SELECT (date_trunc('week', CURRENT_DATE)::date + 7) AS week_start
 )
 INSERT INTO "plan-workforce".t_workforce_schedule
     (id, tenant, code, site_id, rule_set_id, start_date, end_date, status, engine,
-     max_time_seconds, seed, generation_attempt, create_date, created_by, update_date, updated_by)
+     max_time_seconds, seed, generation_attempt, allow_uncovered_needs, create_date, created_by, update_date, updated_by)
 SELECT nextval('"plan-workforce".workforce_schedule_sequence'), 'super-tenant', 'DEMO-WEEK-' || to_char(week.week_start, 'YYYYMMDD'),
        site.id, rule_set.id, week.week_start, week.week_start + 6, 'DRAFT', 'cp_sat',
-       30, 0, 0, CURRENT_TIMESTAMP, 'demo.seed', CURRENT_TIMESTAMP, 'demo.seed'
+       30, 0, 0, false, CURRENT_TIMESTAMP, 'demo.seed', CURRENT_TIMESTAMP, 'demo.seed'
 FROM "plan-workforce".t_site site
 JOIN "plan-workforce".t_workforce_rule_set rule_set
     ON rule_set.tenant = 'super-tenant' AND rule_set.code = 'STANDARD-40H'
@@ -498,15 +548,18 @@ $demo$;
 
 COMMIT;
 
-SELECT 'employees' AS demo_data, count(*) AS records FROM "plan-workforce".t_employee WHERE tenant = 'super-tenant'
+SELECT 'employees' AS demo_data, count(*) AS records FROM "plan-workforce".t_employee WHERE tenant = 'super-tenant' AND code LIKE 'EMP-%'
 UNION ALL
-SELECT 'positions', count(*) FROM "plan-workforce".t_position WHERE tenant = 'super-tenant'
+SELECT 'positions', count(*) FROM "plan-workforce".t_position WHERE tenant = 'super-tenant' AND code IN ('NURSE', 'CARE-ASSISTANT')
 UNION ALL
-SELECT 'shift templates', count(*) FROM "plan-workforce".t_shift_template WHERE tenant = 'super-tenant'
+SELECT 'shift templates', count(*) FROM "plan-workforce".t_shift_template WHERE tenant = 'super-tenant' AND name IN ('Day Shift', 'Evening Shift')
 UNION ALL
-SELECT 'coverage requirements', count(*) FROM "plan-workforce".t_coverage_requirement WHERE tenant = 'super-tenant'
+SELECT 'coverage requirements', count(*) FROM "plan-workforce".t_coverage_requirement
+WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = 'super-tenant' AND code = 'NORTH-CLINIC')
 UNION ALL
-SELECT 'schedule assignments', count(*) FROM "plan-workforce".t_schedule_assignment WHERE tenant = 'super-tenant';
+SELECT 'schedule assignments', count(*) FROM "plan-workforce".t_schedule_assignment
+WHERE tenant = 'super-tenant' AND schedule_id IN (SELECT id FROM "plan-workforce".t_workforce_schedule
+                                                    WHERE tenant = 'super-tenant' AND code LIKE 'DEMO-WEEK-%');
 
 SELECT schedule.id AS schedule_id,
        schedule.code AS schedule_code,
