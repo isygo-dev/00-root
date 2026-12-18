@@ -627,7 +627,7 @@ BEGIN
     END IF;
 
     SELECT count(*) INTO machine_count
-    FROM "plan-workforce".t_machine WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = \x27super-tenant\x27 AND code = \x27PLANT-LYON\x27);
+    FROM "plan-workforce".t_machine WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = 'super-tenant' AND code = 'PLANT-LYON');
     IF machine_count <> 6 THEN
         RAISE EXCEPTION 'Expected 6 machines, found %.', machine_count;
     END IF;
@@ -635,13 +635,13 @@ BEGIN
     SELECT count(*) INTO active_machine_requirement_count
     FROM "plan-workforce".t_machine_shift_requirement requirement
     JOIN "plan-workforce".t_machine machine ON machine.id = requirement.machine_id
-    WHERE requirement.tenant = 'super-tenant' AND requirement.active AND machine.site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = \x27super-tenant\x27 AND code = \x27PLANT-LYON\x27);
+    WHERE requirement.tenant = 'super-tenant' AND requirement.active AND machine.site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = 'super-tenant' AND code = 'PLANT-LYON');
     IF active_machine_requirement_count <> 12 THEN
         RAISE EXCEPTION 'Expected 12 active machine shift requirements, found %.', active_machine_requirement_count;
     END IF;
 
     SELECT count(*) INTO active_coverage_count
-    FROM "plan-workforce".t_coverage_requirement WHERE tenant = 'super-tenant' AND active AND site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = \x27super-tenant\x27 AND code = \x27PLANT-LYON\x27);
+    FROM "plan-workforce".t_coverage_requirement WHERE tenant = 'super-tenant' AND active AND site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = 'super-tenant' AND code = 'PLANT-LYON');
     IF active_coverage_count <> 1 THEN
         RAISE EXCEPTION 'Expected 1 active coverage requirement, found %.', active_coverage_count;
     END IF;
@@ -650,20 +650,20 @@ $demo$;
 
 COMMIT;
 
-SELECT 'employees' AS demo_data, count(*) AS records FROM "plan-workforce".t_employee WHERE tenant = 'super-tenant'
+SELECT 'employees' AS demo_data, count(*) AS records FROM "plan-workforce".t_employee WHERE tenant = 'super-tenant' AND code LIKE 'FAC-%'
 UNION ALL
-SELECT 'teams', count(*) FROM "plan-workforce".t_team WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = \x27super-tenant\x27 AND code = \x27PLANT-LYON\x27)
+SELECT 'teams', count(*) FROM "plan-workforce".t_team WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = 'super-tenant' AND code = 'PLANT-LYON')
 UNION ALL
-SELECT 'machines', count(*) FROM "plan-workforce".t_machine WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = \x27super-tenant\x27 AND code = \x27PLANT-LYON\x27)
+SELECT 'machines', count(*) FROM "plan-workforce".t_machine WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = 'super-tenant' AND code = 'PLANT-LYON')
 UNION ALL
 SELECT 'machine shift requirements (active)', count(*)
 FROM "plan-workforce".t_machine_shift_requirement requirement
 JOIN "plan-workforce".t_machine machine ON machine.id = requirement.machine_id
-WHERE requirement.tenant = 'super-tenant' AND requirement.active AND machine.site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = \x27super-tenant\x27 AND code = \x27PLANT-LYON\x27)
+WHERE requirement.tenant = 'super-tenant' AND requirement.active AND machine.site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = 'super-tenant' AND code = 'PLANT-LYON')
 UNION ALL
-SELECT 'shift templates', count(*) FROM "plan-workforce".t_shift_template WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = \x27super-tenant\x27 AND code = \x27PLANT-LYON\x27)
+SELECT 'shift templates', count(*) FROM "plan-workforce".t_shift_template WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = 'super-tenant' AND code = 'PLANT-LYON')
 UNION ALL
-SELECT 'coverage requirements', count(*) FROM "plan-workforce".t_coverage_requirement WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = \x27super-tenant\x27 AND code = \x27PLANT-LYON\x27);
+SELECT 'coverage requirements', count(*) FROM "plan-workforce".t_coverage_requirement WHERE tenant = 'super-tenant' AND site_id IN (SELECT id FROM "plan-workforce".t_site WHERE tenant = 'super-tenant' AND code = 'PLANT-LYON');
 
 -- Operator slots required per day type (WEEKDAY = Mon-Fri, WEEKEND = Sat-Sun) against the employee pool.
 SELECT requirement.day_type,
