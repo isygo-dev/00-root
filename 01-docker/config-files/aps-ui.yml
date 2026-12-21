@@ -36,6 +36,21 @@ spring:
     openfeign:
       okhttp:
         enabled: true
+      client:
+        config:
+          # Workforce lists used by the APS screens (sites, machines, skills, shift templates)
+          aps-ui-workforce-site:
+            connect-timeout: 3000
+            read-timeout: 10000
+          aps-ui-workforce-machine:
+            connect-timeout: 3000
+            read-timeout: 10000
+          aps-ui-workforce-skill:
+            connect-timeout: 3000
+            read-timeout: 10000
+          aps-ui-workforce-shift-template:
+            connect-timeout: 3000
+            read-timeout: 10000
 
   autoconfigure:
     exclude:

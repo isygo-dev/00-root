@@ -1,3 +1,6 @@
+# APS (advanced production planning): production data (projects, lines, orders, materials) of the PLAN suite.
+# Demonstration data: start with the Spring profile `demo` (SPRING_PROFILES_ACTIVE=demo) and call
+# POST /api/v1/private/production-demo/seed?scenario=S1|S2 once the Workforce demonstration data exists.
 server:
   #valid range 0–65535
   port: 40420
@@ -34,6 +37,20 @@ spring:
           plan-job:                  # the Plan job client (contextId): explicit timeouts, the refresh holds a DB lock meanwhile
             connect-timeout: 5000
             read-timeout: 120000
+          # Workforce reference clients (site, machine, skill, shift template): a reference is validated on every save,
+          # so fail fast and let the user retry rather than hold the request
+          aps-workforce-site:
+            connect-timeout: 3000
+            read-timeout: 10000
+          aps-workforce-machine:
+            connect-timeout: 3000
+            read-timeout: 10000
+          aps-workforce-skill:
+            connect-timeout: 3000
+            read-timeout: 10000
+          aps-workforce-shift-template:
+            connect-timeout: 3000
+            read-timeout: 10000
       compression:                 # large Plan submit/result payloads (Spring Cloud 2022.0.x key)
         request:
           enabled: true
@@ -46,7 +63,7 @@ spring:
     properties:
       hibernate:
         jdbc:
-          batch_size: 50          # a plan run inserts 1,000-3,000 slots: send them in batches
+          batch_size: 50          # CSV imports and demonstration data insert many rows: send them in batches
         order_inserts: true
         order_updates: true
   kafka:
