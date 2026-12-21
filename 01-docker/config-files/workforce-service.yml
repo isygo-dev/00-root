@@ -1,3 +1,5 @@
+# Demonstration data: start with the Spring profile `demo` (SPRING_PROFILES_ACTIVE=demo) and call
+# POST /api/v1/private/workforce-demo/seed?scenario=S1|S2 BEFORE the APS demonstration endpoint.
 server:
   #valid range 0–65535
   port: 40418
@@ -34,6 +36,11 @@ spring:
           plan-job:                  # the Plan job client (contextId): explicit timeouts, the refresh holds a DB lock meanwhile
             connect-timeout: 5000
             read-timeout: 120000
+          # APS production data (snapshot read when a schedule includes production, machine use check): a snapshot of
+          # 20+ lines is larger than a reference read, so a longer read timeout than the APS->Workforce clients
+          workforce-aps-production-model:
+            connect-timeout: 3000
+            read-timeout: 30000
       compression:                 # large Plan submit/result payloads (Spring Cloud 2022.0.x key)
         request:
           enabled: true

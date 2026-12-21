@@ -36,6 +36,12 @@ spring:
     openfeign:
       okhttp:
         enabled: true
+      client:
+        config:
+          # APS project list shown on the team screens
+          workforce-ui-aps-project:
+            connect-timeout: 3000
+            read-timeout: 10000
 
   autoconfigure:
     exclude:
