@@ -1,0 +1,80 @@
+# Scripts d'initiation des scénarios S1, S2 et S3
+
+Scripts **d'insertion uniquement** (aucun `DELETE`, aucun `UPDATE`), un par scénario et par module. Source des scénarios :
+`04-plan/docs/senario/`. Tenant `super-tenant`, schéma `plan-workforce` pour Workforce, `plan-aps` pour APS.
+
+| Scénario | Workforce | APS |
+|---|---|---|
+| S1 — usine automobile AutoFactory | `S1-Automotive-Workforce-seed.sql` | `S1-Automotive-APS-seed.sql` |
+| S2 — hôpital et urgences HOSPITAL CENTER | `S2-Hospital-Workforce-seed.sql` | *(aucun : scénario Workforce uniquement)* |
+| S3 — usine textile TextileFactory | `S3-Textile-Workforce-seed.sql` | `S3-Textile-APS-seed.sql` |
+
+## Ordre d'exécution
+1. Démarrer les applications Workforce et APS une fois (elles créent tables et séquences).
+2. Pour chaque scénario : **Workforce d'abord**, puis APS (l'APS lit le site, les postes, les machines et les compétences de Workforce ;
+   un contrôle préalable arrête le script avec un message clair s'il manque quelque chose).
+3. Chaque script s'exécute dans une transaction (`BEGIN` / `COMMIT`) : en cas d'erreur, rien n'est inséré.
+
+```
+psql -d <base> -f S1-Automotive-Workforce-seed.sql
+psql -d <base> -f S1-Automotive-APS-seed.sql
+psql -d <base> -f S2-Hospital-Workforce-seed.sql
+psql -d <base> -f S3-Textile-Workforce-seed.sql
+psql -d <base> -f S3-Textile-APS-seed.sql
+```
+
+Les trois scénarios ont chacun leur **site** (`AUTOFACTORY`, `HOSPITAL-CENTER`, `TEXTILE-FACTORY`) et leurs propres codes
+(préfixes `AF-`, `HC-`, `TX-`, `S1-`, `S3-`) : ils cohabitent avec les anciens exemples (`PLANT-LYON`, `NORTH-CLINIC`, `APS-DEMO`).
+
+## Relancer un script
+Chaque ligne est protégée par `WHERE NOT EXISTS` : relancer un script n'ajoute pas de doublon. Les données datées (besoins machine,
+couverture, absences, plannings, livraisons) sont calculées **à partir du premier lundi après la date du jour** ; relancer la semaine
+suivante ajoute donc une nouvelle fenêtre de deux semaines. Pour repartir de zéro il faut supprimer les données du site à la main
+(ce que ces scripts ne font volontairement pas).
+
+## Ce que contient chaque script
+
+### S1 — AutoFactory
+- **Workforce :** 192 employés (24 équipes : 8 départements × 3 postes), 11 compétences `AF-*`, 3 qualifications (haute tension,
+  chariot, soudage), 3 postes (06-14, 14-22, 22-06, avec pauses), règles 3×8 sur 6 jours, 33 machines (presses, robots de soudage
+  dont `RBT-014`, cabines de peinture et four à capacité > 1, bancs moteur, batterie, calibration, diagnostic, lignes de montage,
+  bancs de contrôle), besoins machine par poste avec compétences et habilitations, maintenances, absences, 2 plannings brouillons
+  (`AF-STAFF-…` sans production, `AF-PROD-…` avec production).
+- **APS :** 5 projets (P1 à P5), 35 chaînes (7 phases par projet) qui se partagent les machines, dépendances ET (montage final),
+  quantité, temporelle (séchage), qualité (conditionnelle) et inter-projets (P5 sur P2), 9 matières avec flux par chaîne, 27 livraisons
+  dont un retard de batteries (48 h) et de calculateurs (72 h), matrice de changement de série, 5 commandes + une commande urgente de
+  100 véhicules **inactive** (événement C).
+- Le banc de calibration (capacité 1) est partagé par P1, P2 et P3 : il est **volontairement saturé**.
+
+### S2 — Hospital Center
+- 146 professionnels (médecins, infirmiers, aides-soignants, techniciens, administratifs), 10 équipes de service, 19 compétences,
+  4 qualifications (radioprotection, réanimation, soins intensifs, bloc), 15 postes, 38 besoins de couverture sur 3 gardes
+  (24 h/24, 7 j/7 pour les services continus), 8 équipements portant leurs effectifs (soins intensifs, bloc, imagerie, laboratoire,
+  déchocage), absences, maintenances et un planning brouillon `HC-STAFF-…` qui autorise les besoins non couverts.
+- La priorité clinique des patients (P1 à P5) est décidée par le personnel médical : elle n'est pas modélisée dans Workforce Plan.
+
+### S3 — TextileFactory
+- **Workforce :** 142 employés (9 départements), 13 compétences `TX-*`, 2 qualifications, 24 machines (coupe, préparation,
+  6 lignes de confection, lavage, repassage, contrôle, emballage, broderie), nuits limitées à la coupe, la confection et le lavage.
+- **APS :** 6 projets, 38 chaînes, 9 matières (dont un retard de denim de 48 h), dépendances de quantité et temporelle (séchage du
+  denim), 7 commandes dont `S3-CMD-P4-URGENT` (6 000 pièces dans 5 jours, critique) **volontairement trop serrée** pour faire
+  apparaître un retard projeté.
+
+## Hypothèses et limites (à connaître)
+- **Échelle réduite** (effectifs et machines) pour garder des problèmes résolubles ; les chiffres complets figurent dans les scénarios.
+- **Documents tronqués :** `s2-hopital-urgence.md` s'arrête au parcours C des urgences, `s3-textile.md` s'arrête au projet P4.
+  Les projets S3-P5 (vestes) et S3-P6 (personnalisés) sont des **hypothèses**, signalées comme telles dans leur description.
+- **Production sur 5 jours** (lundi à vendredi) : le type de jour `WEEKDAY` ne couvre pas le samedi des scénarios à 6 jours.
+- **Chaînes et lignes :** le scénario S1 décrit 15 lignes physiques partagées ; APS modélise une chaîne par projet et par phase,
+  reliées aux mêmes machines Workforce. Le taux par poste d'une chaîne est la cadence journalière du projet (un poste suffit).
+- **Priorités :** APS ne connaît que `CRITICAL`, `HIGH`, `NORMAL`, `LOW` ; « très haute » (S1-P2) est rendue par `HIGH`.
+- **Événements du stress test** (panne du robot `RBT-014`, absences de techniciens haute tension, panne du scanner) : blocs
+  **commentés** à la fin des scripts Workforce, à décommenter pour les jouer. Les événements APS (commande urgente, livraison en
+  retard) sont déjà présents : la commande urgente est inactive, les livraisons en retard sont marquées `DELAYED`.
+- **Équipes d'origine :** ces scripts ne renseignent pas `home_project_id` des équipes (cela demanderait une mise à jour) ;
+  l'affecter depuis l'écran des équipes pour voir les transferts entre projets.
+
+## Anciens exemples
+`Factory-Workforce-demo-seed.sql`, `Clinical-Care-demo-seed.sql`, `Workforce-APS-demo-reference-seed.sql` et `APS-S1-S3-demo-seed.sql`
+restent disponibles. Deux erreurs de ces deux derniers ont été corrigées : guillemets manquants dans `nextval('…')` (deux endroits de
+`Workforce-APS-demo-reference-seed.sql`) et variable `site_id` ambiguë avec la colonne du même nom dans le bloc `DO` d'`APS-S1-S3-demo-seed.sql`.
