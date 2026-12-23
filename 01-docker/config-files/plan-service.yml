@@ -227,8 +227,8 @@ app:
       # and soft pairwise constraint families.
       # Default: 200000.
       # Recommended: 200000 (retain the default until workload measurements justify changing it).
-      # Raised for the S1/S3 demo scenarios (previous value 200000): the S1 production request needs about 58 million constraint instances.
-      max-pairwise: 2000000
+      # Raised again (2000000 was exceeded on AF-PROD: 2000001 > 2000000, the count stops at the limit so the real need is higher).
+      max-pairwise: 50000000
 
       # Maximum number of resource requirements allowed for one task.
       # Default: 8.

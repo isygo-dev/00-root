@@ -3,7 +3,7 @@
 -- À lancer APRÈS la création des tables par l'application Workforce et AVANT S1-Automotive-APS-seed.sql.
 -- Échelle réduite pour rester résoluble : 192 employés (850 dans le scénario), 24 équipes, 34 machines et équipements
 -- (les 15 lignes L01-L15 du scénario sont rendues côté APS par des chaînes par projet qui se partagent ces machines).
--- Production sur 5 jours (lundi-vendredi) : le type de jour WEEKDAY ne couvre pas le samedi. Le planning AF-PROD couvre 7 jours : au-delà, la requête dépasse la limite de 5 000 tâches de Plan Core.
+-- Production sur 5 jours (lundi-vendredi) : le type de jour WEEKDAY ne couvre pas le samedi. Le planning AF-PROD couvre 7 jours avec 900 s de calcul ; les paramètres du moteur (threads, profil, écart...) se règlent dans « Options de génération ».
 -- Chaque ligne est un INSERT protégé par WHERE NOT EXISTS : relancer le script n'ajoute pas de doublon.
 -- Événements du stress test (panne, absences HT) : blocs commentés à la fin, à décommenter pour les jouer.
 
@@ -1535,7 +1535,7 @@ SELECT nextval('"plan-workforce".workforce_schedule_sequence'), 'super-tenant', 
        plan.allow_uncovered, plan.include_production, CURRENT_TIMESTAMP, 'demo.seed', CURRENT_TIMESTAMP, 'demo.seed'
 FROM (VALUES
     ('AF-STAFF', false, true, 14, 120),
-    ('AF-PROD', true, true, 7, 180)
+    ('AF-PROD', true, true, 7, 900)
 ) AS plan(prefix, include_production, allow_uncovered, days, max_time_seconds)
 CROSS JOIN tmp_week week
 JOIN "plan-workforce".t_site site ON site.tenant = 'super-tenant' AND site.code = 'AUTOFACTORY'
