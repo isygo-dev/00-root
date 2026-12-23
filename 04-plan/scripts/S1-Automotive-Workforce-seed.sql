@@ -1,9 +1,9 @@
 -- S1 - Usine automobile AutoFactory : données Workforce (insertion uniquement).
 -- Source : 04-plan/docs/senario/s1-usine automobile.md. Schéma "plan-workforce", tenant super-tenant.
 -- À lancer APRÈS la création des tables par l'application Workforce et AVANT S1-Automotive-APS-seed.sql.
--- Échelle réduite pour rester résoluble : 192 employés (850 dans le scénario), 24 équipes, 33 machines et équipements
+-- Échelle réduite pour rester résoluble : 192 employés (850 dans le scénario), 24 équipes, 34 machines et équipements
 -- (les 15 lignes L01-L15 du scénario sont rendues côté APS par des chaînes par projet qui se partagent ces machines).
--- Production sur 5 jours (lundi-vendredi) : le type de jour WEEKDAY ne couvre pas le samedi.
+-- Production sur 5 jours (lundi-vendredi) : le type de jour WEEKDAY ne couvre pas le samedi. Le planning AF-PROD couvre 7 jours : au-delà, la requête dépasse la limite de 5 000 tâches de Plan Core.
 -- Chaque ligne est un INSERT protégé par WHERE NOT EXISTS : relancer le script n'ajoute pas de doublon.
 -- Événements du stress test (panne, absences HT) : blocs commentés à la fin, à décommenter pour les jouer.
 
@@ -1301,9 +1301,10 @@ FROM (VALUES
     ('RBT-014', 'Robot de soudage principal', 'CARROSSERIE', 1, 95),
     ('QC-DIM-01', 'Contrôle dimensionnel', 'QUALITE', 1, 70),
     ('QC-DIM-02', 'Contrôle dimensionnel 2', 'QUALITE', 1, 70),
-    ('PAINT-BOOTH-01', 'Cabine de peinture 1', 'PEINTURE', 3, 130),
-    ('PAINT-BOOTH-02', 'Cabine de peinture 2', 'PEINTURE', 3, 130),
-    ('OVEN-01', 'Four de séchage', 'PEINTURE', 4, 80),
+    ('PAINT-BOOTH-01', 'Cabine de peinture 1', 'PEINTURE', 1, 130),
+    ('PAINT-BOOTH-02', 'Cabine de peinture 2', 'PEINTURE', 1, 130),
+    ('OVEN-01', 'Four de séchage 1', 'PEINTURE', 1, 80),
+    ('OVEN-02', 'Four de séchage 2', 'PEINTURE', 1, 80),
     ('ENGINE-BENCH-01', 'Banc de test moteur', 'MECANIQUE', 1, 100),
     ('ENGINE-BENCH-02', 'Banc de test moteur 2', 'MECANIQUE', 1, 100),
     ('LIFT-01', 'Pont élévateur 1', 'MECANIQUE', 1, 30),
@@ -1359,9 +1360,9 @@ INSERT INTO tmp_machine_need VALUES
     ('RBT-013', 'Matin', 2, 'AF-WELD', 2, NULL),
     ('RBT-013', 'Après-midi', 2, 'AF-WELD', 2, NULL),
     ('RBT-013', 'Nuit', 2, 'AF-WELD', 2, NULL),
-    ('RBT-014', 'Matin', 2, 'AF-WELD', 3, 'AF-WELD-CERT'),
-    ('RBT-014', 'Après-midi', 2, 'AF-WELD', 3, 'AF-WELD-CERT'),
-    ('RBT-014', 'Nuit', 2, 'AF-WELD', 3, 'AF-WELD-CERT'),
+    ('RBT-014', 'Matin', 2, 'AF-WELD', 2, NULL),
+    ('RBT-014', 'Après-midi', 2, 'AF-WELD', 2, NULL),
+    ('RBT-014', 'Nuit', 2, 'AF-WELD', 2, NULL),
     ('QC-DIM-01', 'Matin', 1, 'AF-QC', 2, NULL),
     ('QC-DIM-01', 'Après-midi', 1, 'AF-QC', 2, NULL),
     ('QC-DIM-01', 'Nuit', 1, 'AF-QC', 2, NULL),
@@ -1377,6 +1378,9 @@ INSERT INTO tmp_machine_need VALUES
     ('OVEN-01', 'Matin', 1, 'AF-PAINT', 1, NULL),
     ('OVEN-01', 'Après-midi', 1, 'AF-PAINT', 1, NULL),
     ('OVEN-01', 'Nuit', 1, 'AF-PAINT', 1, NULL),
+    ('OVEN-02', 'Matin', 1, 'AF-PAINT', 1, NULL),
+    ('OVEN-02', 'Après-midi', 1, 'AF-PAINT', 1, NULL),
+    ('OVEN-02', 'Nuit', 1, 'AF-PAINT', 1, NULL),
     ('ENGINE-BENCH-01', 'Matin', 2, 'AF-MECH', 3, NULL),
     ('ENGINE-BENCH-01', 'Après-midi', 2, 'AF-MECH', 3, NULL),
     ('ENGINE-BENCH-01', 'Nuit', 2, 'AF-MECH', 3, NULL),
@@ -1530,8 +1534,8 @@ SELECT nextval('"plan-workforce".workforce_schedule_sequence'), 'super-tenant', 
        week.week_start, week.week_start + plan.days - 1, 'DRAFT', 'cp_sat', plan.max_time_seconds, 0, 0,
        plan.allow_uncovered, plan.include_production, CURRENT_TIMESTAMP, 'demo.seed', CURRENT_TIMESTAMP, 'demo.seed'
 FROM (VALUES
-    ('AF-STAFF', false, false, 14, 120),
-    ('AF-PROD', true, true, 14, 180)
+    ('AF-STAFF', false, true, 14, 120),
+    ('AF-PROD', true, true, 7, 180)
 ) AS plan(prefix, include_production, allow_uncovered, days, max_time_seconds)
 CROSS JOIN tmp_week week
 JOIN "plan-workforce".t_site site ON site.tenant = 'super-tenant' AND site.code = 'AUTOFACTORY'

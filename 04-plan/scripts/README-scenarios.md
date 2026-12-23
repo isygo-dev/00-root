@@ -36,7 +36,7 @@ suivante ajoute donc une nouvelle fenêtre de deux semaines. Pour repartir de z�
 
 ### S1 — AutoFactory
 - **Workforce :** 192 employés (24 équipes : 8 départements × 3 postes), 11 compétences `AF-*`, 3 qualifications (haute tension,
-  chariot, soudage), 3 postes (06-14, 14-22, 22-06, avec pauses), règles 3×8 sur 6 jours, 33 machines (presses, robots de soudage
+  chariot, soudage), 3 postes (06-14, 14-22, 22-06, avec pauses), règles 3×8 sur 6 jours, 34 machines (presses, robots de soudage
   dont `RBT-014`, cabines de peinture et four à capacité > 1, bancs moteur, batterie, calibration, diagnostic, lignes de montage,
   bancs de contrôle), besoins machine par poste avec compétences et habilitations, maintenances, absences, 2 plannings brouillons
   (`AF-STAFF-…` sans production, `AF-PROD-…` avec production).
@@ -54,7 +54,7 @@ suivante ajoute donc une nouvelle fenêtre de deux semaines. Pour repartir de z�
 - La priorité clinique des patients (P1 à P5) est décidée par le personnel médical : elle n'est pas modélisée dans Workforce Plan.
 
 ### S3 — TextileFactory
-- **Workforce :** 142 employés (9 départements), 13 compétences `TX-*`, 2 qualifications, 24 machines (coupe, préparation,
+- **Workforce :** 142 employés (9 départements), 13 compétences `TX-*`, 2 qualifications, 25 machines (coupe, préparation,
   6 lignes de confection, lavage, repassage, contrôle, emballage, broderie), nuits limitées à la coupe, la confection et le lavage.
 - **APS :** 6 projets, 38 chaînes, 9 matières (dont un retard de denim de 48 h), dépendances de quantité et temporelle (séchage du
   denim), 7 commandes dont `S3-CMD-P4-URGENT` (6 000 pièces dans 5 jours, critique) **volontairement trop serrée** pour faire
@@ -71,6 +71,8 @@ suivante ajoute donc une nouvelle fenêtre de deux semaines. Pour repartir de z�
 - **Événements du stress test** (panne du robot `RBT-014`, absences de techniciens haute tension, panne du scanner) : blocs
   **commentés** à la fin des scripts Workforce, à décommenter pour les jouer. Les événements APS (commande urgente, livraison en
   retard) sont déjà présents : la commande urgente est inactive, les livraisons en retard sont marquées `DELAYED`.
+- **Capacité des machines :** avec une matrice de changement de série, Plan Core exige des machines de capacité 1 (sinon `CORE_SETUP_RESOURCE_NOT_UNARY`) : S1 et S3 n'utilisent donc que des machines unaires, avec des machines alternatives en nombre suffisant (deux fours, trois postes de préparation).
+- **Règles du contrôle préalable respectées :** les machines alternatives d'un même besoin ont le même profil d'opérateurs (nombre, compétences et niveaux, qualifications) ; chaque dépendance de quantité s'appuie sur un flux de composant en sortie de la chaîne amont ; tous les plannings de démonstration autorisent les besoins non couverts.
 - **Équipes d'origine :** ces scripts ne renseignent pas `home_project_id` des équipes (cela demanderait une mise à jour) ;
   l'affecter depuis l'écran des équipes pour voir les transferts entre projets.
 

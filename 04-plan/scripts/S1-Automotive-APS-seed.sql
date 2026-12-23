@@ -2,7 +2,7 @@
 -- Source : 04-plan/docs/senario/s1-usine automobile.md. Schéma "plan-aps", tenant super-tenant.
 -- Prérequis : S1-Automotive-Workforce-seed.sql (site AUTOFACTORY, postes, machines, compétences).
 -- 5 projets x 7 chaînes (emboutissage, carrosserie, peinture, mécanique, électrique, montage final, contrôle qualité) = 35 chaînes
--- qui se partagent les machines Workforce ; dépendances AND (montage final), quantité, temporelle (séchage), qualité (conditionnelle) et inter-projets (P5 sur P2).
+-- qui se partagent les machines Workforce ; chaque dépendance de quantité repose sur un flux de composant (panneaux, module électronique) ; dépendances AND (montage final), quantité, temporelle (séchage), qualité (conditionnelle) et inter-projets (P5 sur P2).
 -- Taux par poste = cadence journalière : un poste suffit pour tenir la cadence cible du projet, le solveur choisit lequel.
 -- Le banc de calibration (capacité 1) est partagé par P1, P2 et P3 : il est volontairement saturé (événement 5 du stress test).
 -- La commande S1-CMD-URG-100 est insérée inactive (événement C) : l'activer dans APS pour évaluer son intégration.
@@ -43,9 +43,9 @@ BEGIN
         RAISE EXCEPTION 'Workforce site AUTOFACTORY is missing; run S1-Automotive-Workforce-seed.sql first.';
     END IF;
 
-    SELECT count(*) INTO missing FROM (VALUES ('PRESS-HYD-01'), ('PRESS-MEC-01'), ('PRESS-MEC-02'), ('ROBOT-HANDLING-01'), ('ROBOT-HANDLING-02'), ('RBT-011'), ('RBT-012'), ('RBT-013'), ('RBT-014'), ('QC-DIM-01'), ('QC-DIM-02'), ('PAINT-BOOTH-01'), ('PAINT-BOOTH-02'), ('OVEN-01'), ('ENGINE-BENCH-01'), ('ENGINE-BENCH-02'), ('LIFT-01'), ('LIFT-02'), ('TRANSMISSION-01'), ('TRANSMISSION-02'), ('WIRING-01'), ('WIRING-02'), ('CALIB-BENCH-01'), ('DIAG-BENCH-01'), ('DIAG-BENCH-02'), ('FINAL-ASSY-01'), ('FINAL-ASSY-02'), ('FINISH-01'), ('QC-DYN-01'), ('QC-DYN-02'), ('BRAKE-TEST-01'), ('BRAKE-TEST-02'), ('BATTERY-BENCH-01')) AS expected(code)
+    SELECT count(*) INTO missing FROM (VALUES ('PRESS-HYD-01'), ('PRESS-MEC-01'), ('PRESS-MEC-02'), ('ROBOT-HANDLING-01'), ('ROBOT-HANDLING-02'), ('RBT-011'), ('RBT-012'), ('RBT-013'), ('RBT-014'), ('QC-DIM-01'), ('QC-DIM-02'), ('PAINT-BOOTH-01'), ('PAINT-BOOTH-02'), ('OVEN-01'), ('OVEN-02'), ('ENGINE-BENCH-01'), ('ENGINE-BENCH-02'), ('LIFT-01'), ('LIFT-02'), ('TRANSMISSION-01'), ('TRANSMISSION-02'), ('WIRING-01'), ('WIRING-02'), ('CALIB-BENCH-01'), ('DIAG-BENCH-01'), ('DIAG-BENCH-02'), ('FINAL-ASSY-01'), ('FINAL-ASSY-02'), ('FINISH-01'), ('QC-DYN-01'), ('QC-DYN-02'), ('BRAKE-TEST-01'), ('BRAKE-TEST-02'), ('BATTERY-BENCH-01')) AS expected(code)
     WHERE NOT EXISTS (SELECT 1 FROM "plan-workforce".t_machine m WHERE m.tenant = 'super-tenant' AND m.site_id = v_site_id AND m.code = expected.code);
-    IF missing <> 0 THEN RAISE EXCEPTION 'APS seed needs 33 Workforce machines of site AUTOFACTORY; % are missing.', missing; END IF;
+    IF missing <> 0 THEN RAISE EXCEPTION 'APS seed needs 34 Workforce machines of site AUTOFACTORY; % are missing.', missing; END IF;
 
     SELECT count(*) INTO missing FROM (VALUES ('Matin'), ('Après-midi'), ('Nuit')) AS expected(name)
     WHERE NOT EXISTS (SELECT 1 FROM "plan-workforce".t_shift_template s WHERE s.tenant = 'super-tenant' AND s.site_id = v_site_id AND s.name = expected.name);
@@ -347,6 +347,7 @@ FROM (VALUES
     ('S1-P1-PAINT', 0, 'Cabine', 'PAINT-BOOTH-01', 100),
     ('S1-P1-PAINT', 1, 'Cabine', 'PAINT-BOOTH-02', 100),
     ('S1-P1-PAINT', 2, 'Four de séchage', 'OVEN-01', 100),
+    ('S1-P1-PAINT', 3, 'Four de séchage', 'OVEN-02', 100),
     ('S1-P1-MECH', 0, 'Banc moteur', 'ENGINE-BENCH-01', 100),
     ('S1-P1-MECH', 1, 'Banc moteur', 'ENGINE-BENCH-02', 100),
     ('S1-P1-MECH', 2, 'Pont élévateur', 'LIFT-01', 100),
@@ -379,6 +380,7 @@ FROM (VALUES
     ('S1-P2-PAINT', 0, 'Cabine', 'PAINT-BOOTH-01', 100),
     ('S1-P2-PAINT', 1, 'Cabine', 'PAINT-BOOTH-02', 100),
     ('S1-P2-PAINT', 2, 'Four de séchage', 'OVEN-01', 100),
+    ('S1-P2-PAINT', 3, 'Four de séchage', 'OVEN-02', 100),
     ('S1-P2-MECH', 0, 'Banc batterie', 'BATTERY-BENCH-01', 100),
     ('S1-P2-MECH', 1, 'Pont élévateur', 'LIFT-01', 100),
     ('S1-P2-MECH', 2, 'Pont élévateur', 'LIFT-02', 100),
@@ -410,6 +412,7 @@ FROM (VALUES
     ('S1-P3-PAINT', 0, 'Cabine', 'PAINT-BOOTH-01', 100),
     ('S1-P3-PAINT', 1, 'Cabine', 'PAINT-BOOTH-02', 100),
     ('S1-P3-PAINT', 2, 'Four de séchage', 'OVEN-01', 100),
+    ('S1-P3-PAINT', 3, 'Four de séchage', 'OVEN-02', 100),
     ('S1-P3-MECH', 0, 'Banc moteur', 'ENGINE-BENCH-01', 100),
     ('S1-P3-MECH', 1, 'Banc moteur', 'ENGINE-BENCH-02', 100),
     ('S1-P3-MECH', 2, 'Banc batterie', 'BATTERY-BENCH-01', 100),
@@ -443,6 +446,7 @@ FROM (VALUES
     ('S1-P4-PAINT', 0, 'Cabine', 'PAINT-BOOTH-01', 100),
     ('S1-P4-PAINT', 1, 'Cabine', 'PAINT-BOOTH-02', 100),
     ('S1-P4-PAINT', 2, 'Four de séchage', 'OVEN-01', 100),
+    ('S1-P4-PAINT', 3, 'Four de séchage', 'OVEN-02', 100),
     ('S1-P4-MECH', 0, 'Banc moteur', 'ENGINE-BENCH-01', 100),
     ('S1-P4-MECH', 1, 'Banc moteur', 'ENGINE-BENCH-02', 100),
     ('S1-P4-MECH', 2, 'Pont élévateur', 'LIFT-01', 100),
@@ -474,6 +478,7 @@ FROM (VALUES
     ('S1-P5-PAINT', 0, 'Cabine', 'PAINT-BOOTH-01', 100),
     ('S1-P5-PAINT', 1, 'Cabine', 'PAINT-BOOTH-02', 100),
     ('S1-P5-PAINT', 2, 'Four de séchage', 'OVEN-01', 100),
+    ('S1-P5-PAINT', 3, 'Four de séchage', 'OVEN-02', 100),
     ('S1-P5-MECH', 0, 'Banc moteur', 'ENGINE-BENCH-01', 100),
     ('S1-P5-MECH', 1, 'Banc moteur', 'ENGINE-BENCH-02', 100),
     ('S1-P5-MECH', 2, 'Pont élévateur', 'LIFT-01', 100),
@@ -563,7 +568,13 @@ FROM (VALUES
     ('S1-M-BATTERY', 'Batteries', 'COMPONENT', 'pièce', 6500, 743, 68, 2025, 0),
     ('S1-M-TYRE', 'Pneumatiques', 'COMPONENT', 'pièce', 85, 6821, 620, 18600, 0),
     ('S1-M-SEAT', 'Sièges', 'COMPONENT', 'jeu', 420, 1706, 155, 4650, 0),
-    ('S1-M-GLASS', 'Vitrages', 'COMPONENT', 'jeu', 310, 1706, 155, 4650, 0)
+    ('S1-M-GLASS', 'Vitrages', 'COMPONENT', 'jeu', 310, 1706, 155, 4650, 0),
+    ('S1-M-PANEL-P1', 'Panneaux de carrosserie P1', 'COMPONENT', 'jeu', 350, 0, 0, 1500, 0),
+    ('S1-M-PANEL-P2', 'Panneaux de carrosserie P2', 'COMPONENT', 'jeu', 350, 0, 0, 1125, 0),
+    ('S1-M-PANEL-P3', 'Panneaux de carrosserie P3', 'COMPONENT', 'jeu', 350, 0, 0, 900, 0),
+    ('S1-M-PANEL-P4', 'Panneaux de carrosserie P4', 'COMPONENT', 'jeu', 350, 0, 0, 675, 0),
+    ('S1-M-PANEL-P5', 'Panneaux de carrosserie P5', 'COMPONENT', 'jeu', 350, 0, 0, 450, 0),
+    ('S1-M-ECUMOD', 'Module électronique partagé P2/P5', 'COMPONENT', 'pièce', 900, 0, 0, 1500, 0)
 ) AS material(code, name, kind, unit, unit_price, initial_stock, min_stock, max_stock, loss_percent)
 JOIN "plan-workforce".t_site site ON site.tenant = 'super-tenant' AND site.code = 'AUTOFACTORY'
 WHERE NOT EXISTS (
@@ -614,7 +625,19 @@ FROM (VALUES
     ('S1-P2-FINAL', 2, 'S1-M-GLASS', 'INPUT', 75),
     ('S1-P3-FINAL', 2, 'S1-M-GLASS', 'INPUT', 60),
     ('S1-P4-FINAL', 2, 'S1-M-GLASS', 'INPUT', 45),
-    ('S1-P5-FINAL', 2, 'S1-M-GLASS', 'INPUT', 30)
+    ('S1-P5-FINAL', 2, 'S1-M-GLASS', 'INPUT', 30),
+    ('S1-P1-STAMP', 1, 'S1-M-PANEL-P1', 'OUTPUT', 100),
+    ('S1-P1-BODY', 0, 'S1-M-PANEL-P1', 'INPUT', 100),
+    ('S1-P2-STAMP', 1, 'S1-M-PANEL-P2', 'OUTPUT', 75),
+    ('S1-P2-BODY', 0, 'S1-M-PANEL-P2', 'INPUT', 75),
+    ('S1-P3-STAMP', 1, 'S1-M-PANEL-P3', 'OUTPUT', 60),
+    ('S1-P3-BODY', 0, 'S1-M-PANEL-P3', 'INPUT', 60),
+    ('S1-P4-STAMP', 1, 'S1-M-PANEL-P4', 'OUTPUT', 45),
+    ('S1-P4-BODY', 0, 'S1-M-PANEL-P4', 'INPUT', 45),
+    ('S1-P5-STAMP', 1, 'S1-M-PANEL-P5', 'OUTPUT', 30),
+    ('S1-P5-BODY', 0, 'S1-M-PANEL-P5', 'INPUT', 30),
+    ('S1-P2-ELEC', 2, 'S1-M-ECUMOD', 'OUTPUT', 75),
+    ('S1-P5-ELEC', 2, 'S1-M-ECUMOD', 'INPUT', 30)
 ) AS flow(line_code, order_index, material_code, direction, quantity_per_run)
 JOIN "plan-aps".t_production_line line ON line.tenant = 'super-tenant' AND line.code = flow.line_code
 JOIN "plan-aps".t_material material ON material.tenant = 'super-tenant' AND material.code = flow.material_code

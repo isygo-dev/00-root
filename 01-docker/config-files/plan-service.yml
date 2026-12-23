@@ -166,17 +166,20 @@ app:
       # Requests exceeding this limit are rejected before model construction.
       # Default: 5000.
       # Recommended: 5000 (retain the default until workload measurements justify changing it).
-      max-tasks: 5000
+      # Raised for the S1/S3 demo scenarios (previous value 5000): the S1 production request needs about 58 million constraint instances.
+      max-tasks: 20000
 
       # Maximum number of resources accepted in a single planning request.
       # Default: 1000.
       # Recommended: 1000 (retain the default until workload measurements justify changing it).
-      max-resources: 1000
+      # Raised for the S1/S3 demo scenarios (previous value 1000): the S1 production request needs about 58 million constraint instances.
+      max-resources: 5000
 
       # Maximum number of time slots accepted in a single planning request.
       # Default: 2000.
       # Recommended: 2000 (retain the default until workload measurements justify changing it).
-      max-slots: 2000
+      # Raised for the S1/S3 demo scenarios (previous value 2000): the S1 production request needs about 58 million constraint instances.
+      max-slots: 5000
 
       # Maximum number of ticks in the planning horizon.
       # Horizon also has a hard implementation cap of 2^30 ticks.
@@ -190,36 +193,42 @@ app:
       # This is a primary guard against candidate explosion in large requests.
       # Default: 500000.
       # Recommended: 500000 (retain the default until workload measurements justify changing it).
-      max-candidates: 500000
+      # Raised for the S1/S3 demo scenarios (previous value 500000): the S1 production request needs about 58 million constraint instances.
+      max-candidates: 5000000
 
       # Maximum estimated number of Boolean and integer variables in the whole model,
       # including candidate, optional-presence, soft/relaxation and helper variables.
       # Checked before the solver model is built.
       # Default: 2000000.
       # Recommended: 2000000 (retain the default until workload measurements justify changing it).
-      max-variables: 2000000
+      # Raised for the S1/S3 demo scenarios (previous value 2000000): the S1 production request needs about 58 million constraint instances.
+      max-variables: 50000000
 
       # Maximum estimated number of interval variables, including candidate,
       # master and fixed-block intervals.
       # Default: 1000000.
       # Recommended: 1000000 (retain the default until workload measurements justify changing it).
-      max-intervals: 1000000
+      # Raised for the S1/S3 demo scenarios (previous value 1000000): the S1 production request needs about 58 million constraint instances.
+      max-intervals: 20000000
 
       # Maximum number of structural precedence edges plus expanded precedence pairs.
       # Default: 500000.
       # Recommended: 500000 (retain the default until workload measurements justify changing it).
-      max-precedences: 500000
+      # Raised for the S1/S3 demo scenarios (previous value 500000): the S1 production request needs about 58 million constraint instances.
+      max-precedences: 5000000
 
       # Maximum number of circuit arcs in the setup model after window pruning.
       # Default: 300000.
       # Recommended: 300000 (retain the default until workload measurements justify changing it).
-      max-setup-arcs: 300000
+      # Raised for the S1/S3 demo scenarios (previous value 300000): the S1 production request needs about 58 million constraint instances.
+      max-setup-arcs: 3000000
 
       # Maximum number of pair literals created by pairwise fallbacks
       # and soft pairwise constraint families.
       # Default: 200000.
       # Recommended: 200000 (retain the default until workload measurements justify changing it).
-      max-pairwise: 200000
+      # Raised for the S1/S3 demo scenarios (previous value 200000): the S1 production request needs about 58 million constraint instances.
+      max-pairwise: 2000000
 
       # Maximum number of resource requirements allowed for one task.
       # Default: 8.
@@ -235,23 +244,28 @@ app:
       # in a single request.
       # Default: 100000.
       # Recommended: 100000 (retain the default until workload measurements justify changing it).
-      max-calendar-runs: 100000
+      # Raised for the S1/S3 demo scenarios (previous value 100000): the S1 production request needs about 58 million constraint instances.
+      max-calendar-runs: 1000000
 
       # Maximum estimated number of solver constraint instances.
       # This is a model-complexity guard, distinct from max-constraints below.
       # Default: 2000000.
       # Recommended: 2000000 (retain the default until workload measurements justify changing it).
-      max-constraint-instances: 2000000
+      # Raised for the S1/S3 demo scenarios (previous value 2000000): the S1 production request needs about 58 million constraint instances.
+      max-constraint-instances: 150000000
 
       # Maximum number of constraints accepted in one request.
       # Default: 20000.
       # Recommended: 20000 (retain the default until workload measurements justify changing it).
-      max-constraints: 20000
+      # Raised for the S1/S3 demo scenarios (previous value 20000): the S1 production request needs about 58 million constraint instances.
+      max-constraints: 100000
 
       # Maximum estimated or actual serialized request size, in bytes.
       # Default: 5000000 (approximately 4.77 MiB).
-      # Recommended: 5000000 (approximately 4.77 MiB) (retain the default until workload measurements justify changing it).
-      max-request-bytes: 5000000
+      # Raised to 16000000 (approximately 15.3 MiB) for the S1 automotive demo: its 7-day production request is about
+      # 7.1 MB (7107624 bytes measured), above the default. Lower it again for smaller workloads.
+      # Raised for the S1/S3 demo scenarios (previous value 16000000): the S1 production request needs about 58 million constraint instances.
+      max-request-bytes: 64000000
 
       # Upper bound for solverOptions.maxTimeSeconds.
       # Larger request values are rejected.

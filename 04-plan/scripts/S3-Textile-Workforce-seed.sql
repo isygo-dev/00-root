@@ -1,8 +1,8 @@
 -- S3 - Usine textile TextileFactory : données Workforce (insertion uniquement).
 -- Source : 04-plan/docs/senario/s3-textile.md. Schéma "plan-workforce", tenant super-tenant.
 -- À lancer APRÈS la création des tables par l'application Workforce et AVANT S3-Textile-APS-seed.sql.
--- Échelle réduite pour rester résoluble : 142 employés (650 dans le scénario), 18 équipes, 24 machines (420 dans le scénario).
--- Production sur 5 jours (lundi-vendredi) : le type de jour WEEKDAY ne couvre pas le samedi. Postes de nuit limités à la coupe, la confection et le lavage.
+-- Échelle réduite pour rester résoluble : 142 employés (650 dans le scénario), 18 équipes, 25 machines (420 dans le scénario).
+-- Production sur 5 jours (lundi-vendredi) : le type de jour WEEKDAY ne couvre pas le samedi. Le planning TX-PROD couvre 7 jours (limite de 5 000 tâches de Plan Core). Postes de nuit limités à la coupe, la confection et le lavage.
 -- Le document source est tronqué après le projet P4 : les projets P5 (vestes) et P6 (vêtements personnalisés) sont des hypothèses côté APS.
 -- Chaque ligne est un INSERT protégé par WHERE NOT EXISTS : relancer le script n'ajoute pas de doublon.
 
@@ -999,16 +999,17 @@ FROM (VALUES
     ('CUT-TABLE-01', 'Table de coupe 1', 'COUPE', 1, 40),
     ('CUT-TABLE-02', 'Table de coupe 2', 'COUPE', 1, 40),
     ('CUT-TABLE-03', 'Table de coupe 3', 'COUPE', 1, 40),
-    ('PREP-01', 'Poste de préparation 1', 'PREPARATION', 2, 35),
-    ('PREP-02', 'Poste de préparation 2', 'PREPARATION', 2, 35),
+    ('PREP-01', 'Poste de préparation 1', 'PREPARATION', 1, 35),
+    ('PREP-02', 'Poste de préparation 2', 'PREPARATION', 1, 35),
+    ('PREP-03', 'Poste de préparation 3', 'PREPARATION', 1, 35),
     ('SEW-LINE-01', 'Ligne de confection 1', 'CONFECTION', 1, 55),
     ('SEW-LINE-02', 'Ligne de confection 2', 'CONFECTION', 1, 55),
     ('SEW-LINE-03', 'Ligne de confection 3', 'CONFECTION', 1, 55),
     ('SEW-LINE-04', 'Ligne de confection 4', 'CONFECTION', 1, 55),
     ('SEW-LINE-05', 'Ligne de confection 5', 'CONFECTION', 1, 55),
     ('SEW-LINE-06', 'Ligne de confection 6', 'CONFECTION', 1, 55),
-    ('WASH-01', 'Machine de lavage 1', 'LAVAGE', 2, 60),
-    ('WASH-02', 'Machine de lavage 2', 'LAVAGE', 2, 60),
+    ('WASH-01', 'Machine de lavage 1', 'LAVAGE', 1, 60),
+    ('WASH-02', 'Machine de lavage 2', 'LAVAGE', 1, 60),
     ('IRON-01', 'Ligne de repassage 1', 'FINITION', 1, 30),
     ('IRON-02', 'Ligne de repassage 2', 'FINITION', 1, 30),
     ('IRON-03', 'Ligne de repassage 3', 'FINITION', 1, 30),
@@ -1031,9 +1032,9 @@ CREATE TEMPORARY TABLE tmp_machine_need (
 ) ON COMMIT DROP;
 
 INSERT INTO tmp_machine_need VALUES
-    ('CUT-AUTO-01', 'Matin', 2, 'TX-CUT', 3, NULL),
-    ('CUT-AUTO-01', 'Après-midi', 2, 'TX-CUT', 3, NULL),
-    ('CUT-AUTO-01', 'Nuit', 2, 'TX-CUT', 3, NULL),
+    ('CUT-AUTO-01', 'Matin', 1, 'TX-CUT', 2, NULL),
+    ('CUT-AUTO-01', 'Après-midi', 1, 'TX-CUT', 2, NULL),
+    ('CUT-AUTO-01', 'Nuit', 1, 'TX-CUT', 2, NULL),
     ('CUT-TABLE-01', 'Matin', 1, 'TX-CUT', 2, NULL),
     ('CUT-TABLE-01', 'Après-midi', 1, 'TX-CUT', 2, NULL),
     ('CUT-TABLE-01', 'Nuit', 1, 'TX-CUT', 2, NULL),
@@ -1045,6 +1046,8 @@ INSERT INTO tmp_machine_need VALUES
     ('PREP-01', 'Après-midi', 2, 'TX-PREP', 2, NULL),
     ('PREP-02', 'Matin', 2, 'TX-PREP', 2, NULL),
     ('PREP-02', 'Après-midi', 2, 'TX-PREP', 2, NULL),
+    ('PREP-03', 'Matin', 2, 'TX-PREP', 2, NULL),
+    ('PREP-03', 'Après-midi', 2, 'TX-PREP', 2, NULL),
     ('SEW-LINE-01', 'Matin', 2, 'TX-SEW-TECH', 2, NULL),
     ('SEW-LINE-01', 'Après-midi', 2, 'TX-SEW-TECH', 2, NULL),
     ('SEW-LINE-01', 'Nuit', 2, 'TX-SEW-TECH', 2, NULL),
@@ -1184,8 +1187,8 @@ SELECT nextval('"plan-workforce".workforce_schedule_sequence'), 'super-tenant', 
        week.week_start, week.week_start + plan.days - 1, 'DRAFT', 'cp_sat', plan.max_time_seconds, 0, 0,
        plan.allow_uncovered, plan.include_production, CURRENT_TIMESTAMP, 'demo.seed', CURRENT_TIMESTAMP, 'demo.seed'
 FROM (VALUES
-    ('TX-STAFF', false, false, 14, 120),
-    ('TX-PROD', true, true, 14, 180)
+    ('TX-STAFF', false, true, 14, 120),
+    ('TX-PROD', true, true, 7, 180)
 ) AS plan(prefix, include_production, allow_uncovered, days, max_time_seconds)
 CROSS JOIN tmp_week week
 JOIN "plan-workforce".t_site site ON site.tenant = 'super-tenant' AND site.code = 'TEXTILE-FACTORY'

@@ -42,9 +42,9 @@ BEGIN
         RAISE EXCEPTION 'Workforce site TEXTILE-FACTORY is missing; run S3-Textile-Workforce-seed.sql first.';
     END IF;
 
-    SELECT count(*) INTO missing FROM (VALUES ('CUT-AUTO-01'), ('CUT-TABLE-01'), ('CUT-TABLE-02'), ('CUT-TABLE-03'), ('PREP-01'), ('PREP-02'), ('SEW-LINE-01'), ('SEW-LINE-02'), ('IRON-01'), ('IRON-02'), ('IRON-03'), ('QC-TABLE-01'), ('QC-TABLE-02'), ('QC-TABLE-03'), ('PACK-01'), ('PACK-02'), ('PACK-03'), ('SEW-LINE-03'), ('SEW-LINE-04'), ('WASH-01'), ('WASH-02'), ('SEW-LINE-05'), ('SEW-LINE-06'), ('EMBROID-01')) AS expected(code)
+    SELECT count(*) INTO missing FROM (VALUES ('CUT-AUTO-01'), ('CUT-TABLE-01'), ('CUT-TABLE-02'), ('CUT-TABLE-03'), ('PREP-01'), ('PREP-02'), ('PREP-03'), ('SEW-LINE-01'), ('SEW-LINE-02'), ('IRON-01'), ('IRON-02'), ('IRON-03'), ('QC-TABLE-01'), ('QC-TABLE-02'), ('QC-TABLE-03'), ('PACK-01'), ('PACK-02'), ('PACK-03'), ('SEW-LINE-03'), ('SEW-LINE-04'), ('WASH-01'), ('WASH-02'), ('SEW-LINE-05'), ('SEW-LINE-06'), ('EMBROID-01')) AS expected(code)
     WHERE NOT EXISTS (SELECT 1 FROM "plan-workforce".t_machine m WHERE m.tenant = 'super-tenant' AND m.site_id = v_site_id AND m.code = expected.code);
-    IF missing <> 0 THEN RAISE EXCEPTION 'APS seed needs 24 Workforce machines of site TEXTILE-FACTORY; % are missing.', missing; END IF;
+    IF missing <> 0 THEN RAISE EXCEPTION 'APS seed needs 25 Workforce machines of site TEXTILE-FACTORY; % are missing.', missing; END IF;
 
     SELECT count(*) INTO missing FROM (VALUES ('Matin'), ('Après-midi'), ('Nuit')) AS expected(name)
     WHERE NOT EXISTS (SELECT 1 FROM "plan-workforce".t_shift_template s WHERE s.tenant = 'super-tenant' AND s.site_id = v_site_id AND s.name = expected.name);
@@ -285,6 +285,7 @@ FROM (VALUES
     ('S3-P1-CUT', 3, 'Coupe', 'CUT-TABLE-03', 100),
     ('S3-P1-PREP', 0, 'Préparation', 'PREP-01', 100),
     ('S3-P1-PREP', 1, 'Préparation', 'PREP-02', 100),
+    ('S3-P1-PREP', 2, 'Préparation', 'PREP-03', 100),
     ('S3-P1-SEW', 0, 'Confection', 'SEW-LINE-01', 100),
     ('S3-P1-SEW', 1, 'Confection', 'SEW-LINE-02', 100),
     ('S3-P1-FINISH', 0, 'Repassage', 'IRON-01', 100),
@@ -302,6 +303,7 @@ FROM (VALUES
     ('S3-P2-CUT', 3, 'Coupe', 'CUT-TABLE-03', 100),
     ('S3-P2-PREP', 0, 'Préparation', 'PREP-01', 100),
     ('S3-P2-PREP', 1, 'Préparation', 'PREP-02', 100),
+    ('S3-P2-PREP', 2, 'Préparation', 'PREP-03', 100),
     ('S3-P2-SEW', 0, 'Confection', 'SEW-LINE-03', 100),
     ('S3-P2-SEW', 1, 'Confection', 'SEW-LINE-04', 100),
     ('S3-P2-WASH', 0, 'Lavage', 'WASH-01', 100),
@@ -321,6 +323,7 @@ FROM (VALUES
     ('S3-P3-CUT', 3, 'Coupe', 'CUT-TABLE-03', 100),
     ('S3-P3-PREP', 0, 'Préparation', 'PREP-01', 100),
     ('S3-P3-PREP', 1, 'Préparation', 'PREP-02', 100),
+    ('S3-P3-PREP', 2, 'Préparation', 'PREP-03', 100),
     ('S3-P3-SEW', 0, 'Confection', 'SEW-LINE-05', 100),
     ('S3-P3-SEW', 1, 'Confection', 'SEW-LINE-06', 100),
     ('S3-P3-FINISH', 0, 'Repassage', 'IRON-01', 100),
@@ -338,6 +341,7 @@ FROM (VALUES
     ('S3-P4-CUT', 3, 'Coupe', 'CUT-TABLE-03', 100),
     ('S3-P4-PREP', 0, 'Préparation', 'PREP-01', 100),
     ('S3-P4-PREP', 1, 'Préparation', 'PREP-02', 100),
+    ('S3-P4-PREP', 2, 'Préparation', 'PREP-03', 100),
     ('S3-P4-SEW', 0, 'Confection', 'SEW-LINE-05', 100),
     ('S3-P4-SEW', 1, 'Confection', 'SEW-LINE-06', 100),
     ('S3-P4-FINISH', 0, 'Repassage', 'IRON-01', 100),
@@ -355,10 +359,9 @@ FROM (VALUES
     ('S3-P5-CUT', 3, 'Coupe', 'CUT-TABLE-03', 100),
     ('S3-P5-PREP', 0, 'Préparation', 'PREP-01', 100),
     ('S3-P5-PREP', 1, 'Préparation', 'PREP-02', 100),
-    ('S3-P5-SEW', 0, 'Confection', 'SEW-LINE-03', 100),
-    ('S3-P5-SEW', 1, 'Confection', 'SEW-LINE-04', 100),
-    ('S3-P5-SEW', 2, 'Confection', 'SEW-LINE-05', 100),
-    ('S3-P5-SEW', 3, 'Confection', 'SEW-LINE-06', 100),
+    ('S3-P5-PREP', 2, 'Préparation', 'PREP-03', 100),
+    ('S3-P5-SEW', 0, 'Confection', 'SEW-LINE-05', 100),
+    ('S3-P5-SEW', 1, 'Confection', 'SEW-LINE-06', 100),
     ('S3-P5-FINISH', 0, 'Repassage', 'IRON-01', 100),
     ('S3-P5-FINISH', 1, 'Repassage', 'IRON-02', 100),
     ('S3-P5-FINISH', 2, 'Repassage', 'IRON-03', 100),
@@ -374,6 +377,7 @@ FROM (VALUES
     ('S3-P6-CUT', 3, 'Coupe', 'CUT-TABLE-03', 100),
     ('S3-P6-PREP', 0, 'Préparation', 'PREP-01', 100),
     ('S3-P6-PREP', 1, 'Préparation', 'PREP-02', 100),
+    ('S3-P6-PREP', 2, 'Préparation', 'PREP-03', 100),
     ('S3-P6-SEW', 0, 'Confection', 'SEW-LINE-05', 100),
     ('S3-P6-SEW', 1, 'Confection', 'SEW-LINE-06', 100),
     ('S3-P6-EMBROID', 0, 'Broderie', 'EMBROID-01', 100),
@@ -454,7 +458,13 @@ FROM (VALUES
     ('S3-M-ACCESS', 'Accessoires métalliques', 'COMPONENT', 'pièce', 0.35, 23926, 2175, 65250, 1),
     ('S3-M-DYE', 'Produits de lavage', 'CONSUMABLE', 'litre', 1.8, 1651, 150, 4500, 0),
     ('S3-M-LABEL', 'Étiquettes', 'COMPONENT', 'pièce', 0.05, 38995, 3545, 106350, 1),
-    ('S3-M-BOX', 'Cartons d’expédition', 'CONSUMABLE', 'carton', 0.9, 976, 89, 2661, 0)
+    ('S3-M-BOX', 'Cartons d’expédition', 'CONSUMABLE', 'carton', 0.9, 976, 89, 2661, 0),
+    ('S3-M-KIT-P1', 'Kit de composants préparés P1', 'COMPONENT', 'kit', 0.5, 0, 0, 7200, 0),
+    ('S3-M-KIT-P2', 'Kit de composants préparés P2', 'COMPONENT', 'kit', 0.5, 0, 0, 3600, 0),
+    ('S3-M-KIT-P3', 'Kit de composants préparés P3', 'COMPONENT', 'kit', 0.5, 0, 0, 4290, 0),
+    ('S3-M-KIT-P4', 'Kit de composants préparés P4', 'COMPONENT', 'kit', 0.5, 0, 0, 3600, 0),
+    ('S3-M-KIT-P5', 'Kit de composants préparés P5', 'COMPONENT', 'kit', 0.5, 0, 0, 1500, 0),
+    ('S3-M-KIT-P6', 'Kit de composants préparés P6', 'COMPONENT', 'kit', 0.5, 0, 0, 1080, 0)
 ) AS material(code, name, kind, unit, unit_price, initial_stock, min_stock, max_stock, loss_percent)
 JOIN "plan-workforce".t_site site ON site.tenant = 'super-tenant' AND site.code = 'TEXTILE-FACTORY'
 WHERE NOT EXISTS (
@@ -492,7 +502,19 @@ FROM (VALUES
     ('S3-P3-PACK', 0, 'S3-M-BOX', 'INPUT', 35.75),
     ('S3-P4-PACK', 0, 'S3-M-BOX', 'INPUT', 30),
     ('S3-P5-PACK', 0, 'S3-M-BOX', 'INPUT', 12.5),
-    ('S3-P6-PACK', 0, 'S3-M-BOX', 'INPUT', 9)
+    ('S3-P6-PACK', 0, 'S3-M-BOX', 'INPUT', 9),
+    ('S3-P1-PREP', 0, 'S3-M-KIT-P1', 'OUTPUT', 1200),
+    ('S3-P1-SEW', 1, 'S3-M-KIT-P1', 'INPUT', 1200),
+    ('S3-P2-PREP', 0, 'S3-M-KIT-P2', 'OUTPUT', 600),
+    ('S3-P2-SEW', 2, 'S3-M-KIT-P2', 'INPUT', 600),
+    ('S3-P3-PREP', 0, 'S3-M-KIT-P3', 'OUTPUT', 715),
+    ('S3-P3-SEW', 1, 'S3-M-KIT-P3', 'INPUT', 715),
+    ('S3-P4-PREP', 0, 'S3-M-KIT-P4', 'OUTPUT', 600),
+    ('S3-P4-SEW', 2, 'S3-M-KIT-P4', 'INPUT', 600),
+    ('S3-P5-PREP', 0, 'S3-M-KIT-P5', 'OUTPUT', 250),
+    ('S3-P5-SEW', 2, 'S3-M-KIT-P5', 'INPUT', 250),
+    ('S3-P6-PREP', 0, 'S3-M-KIT-P6', 'OUTPUT', 180),
+    ('S3-P6-SEW', 1, 'S3-M-KIT-P6', 'INPUT', 180)
 ) AS flow(line_code, order_index, material_code, direction, quantity_per_run)
 JOIN "plan-aps".t_production_line line ON line.tenant = 'super-tenant' AND line.code = flow.line_code
 JOIN "plan-aps".t_material material ON material.tenant = 'super-tenant' AND material.code = flow.material_code
