@@ -152,7 +152,7 @@ app:
       redispatch-grace-seconds: 300   # a CREATED job is republished only when its last dispatch is older than this
       max-dispatch-attempts: 5        # then the job fails with DISPATCH_FAILED
       max-solves-per-tenant: ${PLAN_MAX_SOLVES_PER_TENANT:0} # 0 = unlimited; positive values enable best-effort fairness
-      lease-seconds: ${PLAN_JOB_LEASE_SECONDS:60}
+      lease-seconds: ${PLAN_JOB_LEASE_SECONDS:300} # raised from 60: a heavily loaded/swapping host must not lose the lease of a running solve
       heartbeat-ms: ${PLAN_JOB_HEARTBEAT_MS:15000}
       max-run-attempts: ${PLAN_JOB_MAX_RUN_ATTEMPTS:2}
       hard-timeout-grace-seconds: ${PLAN_JOB_HARD_TIMEOUT_GRACE_SECONDS:60}
