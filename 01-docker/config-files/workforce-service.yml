@@ -159,6 +159,7 @@ workforce:
     contract-minimum-hours-strict: false       # true = one employee under the contract minimum makes the plan infeasible
     contract-minimum-hours-weight: 1           # penalty per missing minute when not strict
     contract-minimum-hours-tier: 1
+    sequential-dependency-campaign: false      # true = a SEQUENTIAL downstream line also waits for the whole upstream campaign
     full-time-weekly-hours: 35
     bottleneck-utilization-percent: 90
     qualification-expiry-alert-days: 30
