@@ -301,6 +301,21 @@ app:
       # Recommended: 30 seconds; tune for Timefold workloads.
       timefold-unimproved-seconds: 30
     cpsat:                         # @ConfigurationProperties(prefix = "app.plan.cpsat")
+      # Calculation tuning (defaults = historical values).
+      min-tier-millis: 1000              # minimum time budget of one lexicographic tier
+      explain-group-edges-above: 5000    # group precedence edges in the explanation model above this count
+      greedy-max-tries-per-task: 4096    # start positions tried per task by the greedy constructor
+      explain-max-variables: 150000      # no infeasibility explanation above this model size (memory)
+      explain-max-shrink-items: 30       # core items re-examined by the explanation
+      explain-first-solve-share: 0.6     # share of the explanation budget for the first solve
+      explain-min-solve-seconds: 0.5     # minimum duration of one explanation solve
+      explain-shrink-share: 0.1          # share of the explanation budget per shrinking solve
+      relaxation-base-cost: 1000         # cost of dropping a relaxable constraint: base * (1 + priority)
+      fast-probing-level: 1              # FAST_FEASIBLE profile
+      fast-symmetry-level: 1             # FAST_FEASIBLE profile
+      fast-linearization-level: 0        # FAST_FEASIBLE profile
+      quality-linearization-level: 2     # OPTIMAL_QUALITY profile
+
       # ===================================================================
       # CP-SAT recommended profile: FAST FEASIBLE / LOW LATENCY
       #

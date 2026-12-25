@@ -132,3 +132,33 @@ app:
     ifNotExists:
       domain: true
       user: true
+
+# Calculation parameters of the planning engine (defaults shown).
+workforce:
+  planning:
+    max-weeks: 12                              # longest schedule that can be created
+    max-horizon-days-without-windows: 28       # longer schedules use rolling windows
+    rolling-window-days: 7
+    rolling-overlap-days: 2                    # >= 1 and < rolling-window-days; do not change during a generation
+    frozen-horizon-hours: 48                   # assignments locked during a reoptimization
+    default-break-stagger-window-minutes: 30
+    default-break-min-present-percent: 50
+    order-relaxation-priority-offset: 100
+    run-prize: { critical: 8, high: 4, normal: 2, low: 1, unspecified: 2 }
+    relaxation-priority: { critical: 5, high: 3, normal: 1, low: 0, unspecified: 1 }
+    production-value-objective-weight: 1
+    machine-preference-weight: 1
+    preference-objective-weight: 1
+    load-balance-objective-weight: 1
+    stability-objective-weight: 1
+    stability-start-deviation-weight: 1
+    stability-resource-change-weight: 20
+    scenario-relaxation-penalty-weight: 1000
+    what-if-machine-demand-headroom: 100
+    what-if-soft-material-weight: 1000
+    contract-minimum-hours-strict: false       # true = one employee under the contract minimum makes the plan infeasible
+    contract-minimum-hours-weight: 1           # penalty per missing minute when not strict
+    contract-minimum-hours-tier: 1
+    full-time-weekly-hours: 35
+    bottleneck-utilization-percent: 90
+    qualification-expiry-alert-days: 30

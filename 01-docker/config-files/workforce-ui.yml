@@ -38,6 +38,13 @@ spring:
         enabled: true
       client:
         config:
+          # Planning actions run in the background and may take long (preflight, import, rolling windows)
+          workforce-schedule:
+            connect-timeout: 3000
+            read-timeout: 600000
+          workforce-production-event:
+            connect-timeout: 3000
+            read-timeout: 600000
           # APS project list shown on the team screens
           workforce-ui-aps-project:
             connect-timeout: 3000
@@ -109,3 +116,11 @@ app:
     ifNotExists:
       domain: true
       user: true
+
+# Slow planning actions run outside the Vaadin request thread so navigation is never blocked
+workforce:
+  ui:
+    background:
+      threads: 8
+      queue-capacity: 100
+      poll-interval-ms: 1000

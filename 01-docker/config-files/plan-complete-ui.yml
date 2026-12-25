@@ -36,6 +36,14 @@ spring:
     openfeign:
       okhttp:
         enabled: true
+      client:
+        config:
+          workforce-schedule:
+            connect-timeout: 3000
+            read-timeout: 600000
+          workforce-production-event:
+            connect-timeout: 3000
+            read-timeout: 600000
 
   autoconfigure:
     exclude:
@@ -103,3 +111,11 @@ app:
     ifNotExists:
       domain: true
       user: true
+
+# Slow planning actions run outside the Vaadin request thread so navigation is never blocked
+workforce:
+  ui:
+    background:
+      threads: 8
+      queue-capacity: 100
+      poll-interval-ms: 1000

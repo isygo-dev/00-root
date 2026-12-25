@@ -15,13 +15,13 @@ Scripts **d'insertion uniquement** (aucun `DELETE`, aucun `UPDATE`), un par scé
    un contrôle préalable arrête le script avec un message clair s'il manque quelque chose).
 3. Chaque script s'exécute dans une transaction (`BEGIN` / `COMMIT`) : en cas d'erreur, rien n'est inséré.
 
-```
-psql -d <base> -f S1-Automotive-Workforce-seed.sql
-psql -d <base> -f S1-Automotive-APS-seed.sql
-psql -d <base> -f S2-Hospital-Workforce-seed.sql
-psql -d <base> -f S3-Textile-Workforce-seed.sql
-psql -d <base> -f S3-Textile-APS-seed.sql
-```
+Avec **pgAdmin** : *Query Tool* sur la base de l'application, ouvrir chaque fichier et l'exécuter en entier (F5), dans cet ordre :
+
+1. `S1-Automotive-Workforce-seed.sql`, puis `S1-Automotive-APS-seed.sql`
+2. `S2-Hospital-Workforce-seed.sql`
+3. `S3-Textile-Workforce-seed.sql`, puis `S3-Textile-APS-seed.sql`
+
+Après une erreur, exécuter `ROLLBACK;` avant de relancer. Pour jouer un événement, décommenter le bloc et **réexécuter le fichier entier** (les blocs utilisent une table temporaire créée en début de script). Les fiches de test sont à la fin de chaque document de scénario.
 
 Les trois scénarios ont chacun leur **site** (`AUTOFACTORY`, `HOSPITAL-CENTER`, `TEXTILE-FACTORY`) et leurs propres codes
 (préfixes `AF-`, `HC-`, `TX-`, `S1-`, `S3-`) : ils cohabitent avec les anciens exemples (`PLANT-LYON`, `NORTH-CLINIC`, `APS-DEMO`).
@@ -62,8 +62,8 @@ suivante ajoute donc une nouvelle fenêtre de deux semaines. Pour repartir de z�
 
 ## Hypothèses et limites (à connaître)
 - **Échelle réduite** (effectifs et machines) pour garder des problèmes résolubles ; les chiffres complets figurent dans les scénarios.
-- **Documents tronqués :** `s2-hopital-urgence.md` s'arrête au parcours C des urgences, `s3-textile.md` s'arrête au projet P4.
-  Les projets S3-P5 (vestes) et S3-P6 (personnalisés) sont des **hypothèses**, signalées comme telles dans leur description.
+- **Documents sources :** les scripts ont été écrits quand les scénarios S2 et S3 étaient incomplets. Les projets S3-P5 (vestes) et S3-P6
+  (personnalisés) sont des **hypothèses**, signalées comme telles dans leur description.
 - **Production sur 5 jours** (lundi à vendredi) : le type de jour `WEEKDAY` ne couvre pas le samedi des scénarios à 6 jours.
 - **Chaînes et lignes :** le scénario S1 décrit 15 lignes physiques partagées ; APS modélise une chaîne par projet et par phase,
   reliées aux mêmes machines Workforce. Le taux par poste d'une chaîne est la cadence journalière du projet (un poste suffit).
