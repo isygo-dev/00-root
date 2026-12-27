@@ -141,6 +141,7 @@ workforce:
     rolling-window-days: 7
     rolling-overlap-days: 2                    # >= 1 and < rolling-window-days; do not change during a generation
     frozen-horizon-hours: 48                   # assignments locked during a reoptimization
+    calculation-history-size: 20               # past calculations kept per schedule
     default-break-stagger-window-minutes: 30
     default-break-min-present-percent: 50
     order-relaxation-priority-offset: 100
