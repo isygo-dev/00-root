@@ -6,7 +6,7 @@
 
     <groupId>eu.isygo-it.services</groupId>
     <artifactId>wams-root-aggregator</artifactId>
-    <version>WS-1.0.261129-T0903</version>
+    <version>WS-1.0.261228-T0840</version>
     <packaging>pom</packaging>
 
     <name>Wams - Root Aggregator</name>
@@ -20,7 +20,7 @@
     <modules>
         <module>../01-wams-stack</module>
         <module>../02-wams-core</module>
-        <!--        <module>../03-wams-cloud</module>-->
+        <module>../03-wams-cloud</module>
         <module>../10-edyra</module>
         <module>../04-plan</module>
     </modules>
