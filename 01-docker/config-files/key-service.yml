@@ -83,6 +83,9 @@ spring:
 
 app:
   kms:
+    builder:
+      # Shared by key-service, identity-service and key-ui. Inject from the environment, never commit it.
+      service-key: ${KMS_BUILDER_SERVICE_KEY:}
     cache:
       expiry-minutes: 30
       maximum-size: 10000
