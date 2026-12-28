@@ -85,6 +85,7 @@ app:
   kms:
     builder:
       # Shared by key-service, identity-service and key-ui. Inject from the environment, never commit it.
+      # Env var : KMS_BUILDER_SERVICE_KEY=your-secret-key
       service-key: ${KMS_BUILDER_SERVICE_KEY:}
     cache:
       expiry-minutes: 30
@@ -140,9 +141,6 @@ app:
     authz:
       mode: permissive             # off | permissive (log/audit WOULD_DENY, never blocks) | enforce (HTTP 403)
       allow-keys-without-policy: true
-    access:
-      trust-client-claims: true    # false: ignore isAdmin/authorities sent in the /access request body
-      require-trusted-caller: false  # true: claims honored only when X-API-KEY equals app.feign.api.internal-key
     master-key:
       required: false              # true: refuse to start without a master key
       migrate-on-startup: false    # set to true once to rewrite every stored secret with the active master key, then unset

@@ -36,7 +36,7 @@ suivante ajoute donc une nouvelle fenêtre de deux semaines. Pour repartir de z�
 
 ### S1 — AutoFactory
 - **Workforce :** 192 employés (24 équipes : 8 départements × 3 postes), 11 compétences `AF-*`, 3 qualifications (haute tension,
-  chariot, soudage), 3 postes (06-14, 14-22, 22-06, avec pauses), règles 3×8 sur 6 jours, 34 machines (presses, robots de soudage
+  chariot, soudage), 3 postes (06-14, 14-22, 22-06, avec pauses), règles 3×8 sur 6 jours, 36 machines (presses, robots de soudage
   dont `RBT-014`, cabines de peinture et four à capacité > 1, bancs moteur, batterie, calibration, diagnostic, lignes de montage,
   bancs de contrôle), besoins machine par poste avec compétences et habilitations, maintenances, absences, 2 plannings brouillons
   (`AF-STAFF-…` sans production, `AF-PROD-…` avec production).
@@ -44,7 +44,8 @@ suivante ajoute donc une nouvelle fenêtre de deux semaines. Pour repartir de z�
   quantité, temporelle (séchage), qualité (conditionnelle) et inter-projets (P5 sur P2), 9 matières avec flux par chaîne, 27 livraisons
   dont un retard de batteries (48 h) et de calculateurs (72 h), matrice de changement de série, 5 commandes + une commande urgente de
   100 véhicules **inactive** (événement C).
-- Le banc de calibration (capacité 1) est partagé par P1, P2 et P3 : il est **volontairement saturé**.
+- Deux bancs de calibration (P1, P2, P3) et deux lignes de finition : chaque chaîne peut tourner une fois par jour. La cadence
+  de la carrosserie et de l'assemblage électrique absorbe les 40 min de changement de série ; `AF-PROD-…` couvre 5 jours ouvrés.
 
 ### S2 — Hospital Center
 - 146 professionnels (médecins, infirmiers, aides-soignants, techniciens, administratifs), 10 équipes de service, 19 compétences,

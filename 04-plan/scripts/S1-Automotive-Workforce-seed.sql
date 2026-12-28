@@ -1,9 +1,9 @@
 -- S1 - Usine automobile AutoFactory : données Workforce (insertion uniquement).
 -- Source : 04-plan/docs/senario/s1-usine automobile.md. Schéma "plan-workforce", tenant super-tenant.
 -- À lancer APRÈS la création des tables par l'application Workforce et AVANT S1-Automotive-APS-seed.sql.
--- Échelle réduite pour rester résoluble : 192 employés (850 dans le scénario), 24 équipes, 34 machines et équipements
+-- Échelle réduite pour rester résoluble : 192 employés (850 dans le scénario), 24 équipes, 36 machines et équipements
 -- (les 15 lignes L01-L15 du scénario sont rendues côté APS par des chaînes par projet qui se partagent ces machines).
--- Production sur 5 jours (lundi-vendredi) : le type de jour WEEKDAY ne couvre pas le samedi. Le planning AF-PROD couvre 7 jours avec 900 s de calcul ; les paramètres du moteur (threads, profil, écart...) se règlent dans « Options de génération ».
+-- Production sur 5 jours (lundi-vendredi) : le type de jour WEEKDAY ne couvre pas le samedi. Le planning AF-PROD couvre les 5 jours ouvrés avec 900 s de calcul et le mode FORCE_OPTIMIZE (sinon le moteur s'arrête à la première solution) ; les paramètres du moteur (threads, profil, écart...) se règlent dans « Options de génération ».
 -- Chaque ligne est un INSERT protégé par WHERE NOT EXISTS : relancer le script n'ajoute pas de doublon.
 -- Événements du stress test (panne, absences HT) : blocs commentés à la fin, à décommenter pour les jouer.
 
@@ -1315,11 +1315,13 @@ FROM (VALUES
     ('WIRING-01', 'Ligne de câblage', 'ELECTRIQUE', 1, 75),
     ('WIRING-02', 'Ligne de câblage 2', 'ELECTRIQUE', 1, 75),
     ('CALIB-BENCH-01', 'Banc de calibration électronique', 'ELECTRIQUE', 1, 95),
+    ('CALIB-BENCH-02', 'Banc de calibration électronique 2', 'ELECTRIQUE', 1, 95),
     ('DIAG-BENCH-01', 'Banc de diagnostic électronique', 'ELECTRIQUE', 1, 90),
     ('DIAG-BENCH-02', 'Banc de diagnostic électronique 2', 'ELECTRIQUE', 1, 90),
     ('FINAL-ASSY-01', 'Ligne de montage final 1', 'MONTAGE_FINAL', 1, 140),
     ('FINAL-ASSY-02', 'Ligne de montage final 2', 'MONTAGE_FINAL', 1, 140),
     ('FINISH-01', 'Ligne de finition', 'MONTAGE_FINAL', 1, 80),
+    ('FINISH-02', 'Ligne de finition 2', 'MONTAGE_FINAL', 1, 80),
     ('QC-DYN-01', 'Piste d’essai dynamique', 'QUALITE', 1, 70),
     ('QC-DYN-02', 'Piste d’essai dynamique 2', 'QUALITE', 1, 70),
     ('BRAKE-TEST-01', 'Banc de freinage', 'QUALITE', 1, 60),
@@ -1409,8 +1411,11 @@ INSERT INTO tmp_machine_need VALUES
     ('WIRING-02', 'Après-midi', 2, 'AF-ELEC', 2, NULL),
     ('WIRING-02', 'Nuit', 2, 'AF-ELEC', 2, NULL),
     ('CALIB-BENCH-01', 'Matin', 1, 'AF-ELEC', 3, NULL),
+    ('CALIB-BENCH-02', 'Matin', 1, 'AF-ELEC', 3, NULL),
     ('CALIB-BENCH-01', 'Après-midi', 1, 'AF-ELEC', 3, NULL),
+    ('CALIB-BENCH-02', 'Après-midi', 1, 'AF-ELEC', 3, NULL),
     ('CALIB-BENCH-01', 'Nuit', 1, 'AF-ELEC', 3, NULL),
+    ('CALIB-BENCH-02', 'Nuit', 1, 'AF-ELEC', 3, NULL),
     ('DIAG-BENCH-01', 'Matin', 1, 'AF-ELEC', 3, 'AF-HV'),
     ('DIAG-BENCH-01', 'Après-midi', 1, 'AF-ELEC', 3, 'AF-HV'),
     ('DIAG-BENCH-01', 'Nuit', 1, 'AF-ELEC', 3, 'AF-HV'),
@@ -1424,8 +1429,11 @@ INSERT INTO tmp_machine_need VALUES
     ('FINAL-ASSY-02', 'Après-midi', 3, 'AF-MECH', 2, NULL),
     ('FINAL-ASSY-02', 'Nuit', 2, 'AF-MECH', 2, NULL),
     ('FINISH-01', 'Matin', 2, 'AF-MECH', 1, NULL),
+    ('FINISH-02', 'Matin', 2, 'AF-MECH', 1, NULL),
     ('FINISH-01', 'Après-midi', 2, 'AF-MECH', 1, NULL),
+    ('FINISH-02', 'Après-midi', 2, 'AF-MECH', 1, NULL),
     ('FINISH-01', 'Nuit', 2, 'AF-MECH', 1, NULL),
+    ('FINISH-02', 'Nuit', 2, 'AF-MECH', 1, NULL),
     ('QC-DYN-01', 'Matin', 1, 'AF-QC', 3, NULL),
     ('QC-DYN-01', 'Après-midi', 1, 'AF-QC', 3, NULL),
     ('QC-DYN-01', 'Nuit', 1, 'AF-QC', 3, NULL),
@@ -1528,15 +1536,15 @@ WHERE NOT EXISTS (
 
 INSERT INTO "plan-workforce".t_workforce_schedule
     (id, tenant, code, site_id, rule_set_id, start_date, end_date, status, engine,
-     max_time_seconds, seed, generation_attempt, allow_uncovered_needs, include_production,
+     max_time_seconds, seed, generation_attempt, allow_uncovered_needs, include_production, solver_feasibility_mode,
      create_date, created_by, update_date, updated_by)
 SELECT nextval('"plan-workforce".workforce_schedule_sequence'), 'super-tenant', plan.prefix || '-' || to_char(week.week_start, 'YYYYMMDD'), site.id, rule_set.id,
        week.week_start, week.week_start + plan.days - 1, 'DRAFT', 'cp_sat', plan.max_time_seconds, 0, 0,
-       plan.allow_uncovered, plan.include_production, CURRENT_TIMESTAMP, 'demo.seed', CURRENT_TIMESTAMP, 'demo.seed'
+       plan.allow_uncovered, plan.include_production, plan.feasibility_mode, CURRENT_TIMESTAMP, 'demo.seed', CURRENT_TIMESTAMP, 'demo.seed'
 FROM (VALUES
-    ('AF-STAFF', false, true, 14, 120),
-    ('AF-PROD', true, true, 7, 900)
-) AS plan(prefix, include_production, allow_uncovered, days, max_time_seconds)
+    ('AF-STAFF', false, true, 14, 120, 'AUTO'),
+    ('AF-PROD', true, true, 5, 900, 'FORCE_OPTIMIZE')
+) AS plan(prefix, include_production, allow_uncovered, days, max_time_seconds, feasibility_mode)
 CROSS JOIN tmp_week week
 JOIN "plan-workforce".t_site site ON site.tenant = 'super-tenant' AND site.code = 'AUTOFACTORY'
 JOIN "plan-workforce".t_workforce_rule_set rule_set ON rule_set.tenant = 'super-tenant' AND rule_set.code = 'AF-RULES'
@@ -1544,6 +1552,14 @@ WHERE NOT EXISTS (
     SELECT 1 FROM "plan-workforce".t_workforce_schedule existing
     WHERE existing.tenant = 'super-tenant' AND existing.code = plan.prefix || '-' || to_char(week.week_start, 'YYYYMMDD')
 );
+
+-- Mise à niveau d'un planning AF-PROD créé par une version précédente du script (à régénérer ensuite).
+UPDATE "plan-workforce".t_workforce_schedule schedule
+SET end_date = week.week_start + 4, solver_feasibility_mode = 'FORCE_OPTIMIZE',
+    update_date = CURRENT_TIMESTAMP, updated_by = 'demo.seed'
+FROM tmp_week week
+WHERE schedule.tenant = 'super-tenant' AND schedule.code = 'AF-PROD-' || to_char(week.week_start, 'YYYYMMDD')
+  AND schedule.created_by = 'demo.seed';
 
 -- ===== Stress test S1 (§14) : événements à jouer, décommenter au besoin =====
 -- INSERT INTO "plan-workforce".t_workforce_machine_unavailability

@@ -3,8 +3,10 @@
 -- Prérequis : S1-Automotive-Workforce-seed.sql (site AUTOFACTORY, postes, machines, compétences).
 -- 5 projets x 7 chaînes (emboutissage, carrosserie, peinture, mécanique, électrique, montage final, contrôle qualité) = 35 chaînes
 -- qui se partagent les machines Workforce ; chaque dépendance de quantité repose sur un flux de composant (panneaux, module électronique) ; dépendances AND (montage final), quantité, temporelle (séchage), qualité (conditionnelle) et inter-projets (P5 sur P2).
--- Taux par poste = cadence journalière : un poste suffit pour tenir la cadence cible du projet, le solveur choisit lequel.
--- Le banc de calibration (capacité 1) est partagé par P1, P2 et P3 : il est volontairement saturé (événement 5 du stress test).
+-- Taux par poste : cadence journalière, majorée sur la carrosserie et l'assemblage électrique pour absorber les 40 min de changement de série
+-- (cadence nette = taux x 440 / 480) : un poste suffit pour tenir la cible du jour, le solveur choisit lequel.
+-- Deux bancs de calibration et deux lignes de finition : assez de postes pour que chaque chaîne tourne une fois par jour.
+-- Stock initial de panneaux et de modules = une journée, pour démarrer les chaînes aval dès le lundi.
 -- La commande S1-CMD-URG-100 est insérée inactive (événement C) : l'activer dans APS pour évaluer son intégration.
 -- Livraisons : une livraison de batteries en retard de 48 h et une de calculateurs en retard de 72 h (événements §8 et E).
 
@@ -43,9 +45,9 @@ BEGIN
         RAISE EXCEPTION 'Workforce site AUTOFACTORY is missing; run S1-Automotive-Workforce-seed.sql first.';
     END IF;
 
-    SELECT count(*) INTO missing FROM (VALUES ('PRESS-HYD-01'), ('PRESS-MEC-01'), ('PRESS-MEC-02'), ('ROBOT-HANDLING-01'), ('ROBOT-HANDLING-02'), ('RBT-011'), ('RBT-012'), ('RBT-013'), ('RBT-014'), ('QC-DIM-01'), ('QC-DIM-02'), ('PAINT-BOOTH-01'), ('PAINT-BOOTH-02'), ('OVEN-01'), ('OVEN-02'), ('ENGINE-BENCH-01'), ('ENGINE-BENCH-02'), ('LIFT-01'), ('LIFT-02'), ('TRANSMISSION-01'), ('TRANSMISSION-02'), ('WIRING-01'), ('WIRING-02'), ('CALIB-BENCH-01'), ('DIAG-BENCH-01'), ('DIAG-BENCH-02'), ('FINAL-ASSY-01'), ('FINAL-ASSY-02'), ('FINISH-01'), ('QC-DYN-01'), ('QC-DYN-02'), ('BRAKE-TEST-01'), ('BRAKE-TEST-02'), ('BATTERY-BENCH-01')) AS expected(code)
+    SELECT count(*) INTO missing FROM (VALUES ('PRESS-HYD-01'), ('PRESS-MEC-01'), ('PRESS-MEC-02'), ('ROBOT-HANDLING-01'), ('ROBOT-HANDLING-02'), ('RBT-011'), ('RBT-012'), ('RBT-013'), ('RBT-014'), ('QC-DIM-01'), ('QC-DIM-02'), ('PAINT-BOOTH-01'), ('PAINT-BOOTH-02'), ('OVEN-01'), ('OVEN-02'), ('ENGINE-BENCH-01'), ('ENGINE-BENCH-02'), ('LIFT-01'), ('LIFT-02'), ('TRANSMISSION-01'), ('TRANSMISSION-02'), ('WIRING-01'), ('WIRING-02'), ('CALIB-BENCH-01'), ('CALIB-BENCH-02'), ('DIAG-BENCH-01'), ('DIAG-BENCH-02'), ('FINAL-ASSY-01'), ('FINAL-ASSY-02'), ('FINISH-01'), ('FINISH-02'), ('QC-DYN-01'), ('QC-DYN-02'), ('BRAKE-TEST-01'), ('BRAKE-TEST-02'), ('BATTERY-BENCH-01')) AS expected(code)
     WHERE NOT EXISTS (SELECT 1 FROM "plan-workforce".t_machine m WHERE m.tenant = 'super-tenant' AND m.site_id = v_site_id AND m.code = expected.code);
-    IF missing <> 0 THEN RAISE EXCEPTION 'APS seed needs 34 Workforce machines of site AUTOFACTORY; % are missing.', missing; END IF;
+    IF missing <> 0 THEN RAISE EXCEPTION 'APS seed needs 36 Workforce machines of site AUTOFACTORY; % are missing.', missing; END IF;
 
     SELECT count(*) INTO missing FROM (VALUES ('Matin'), ('Après-midi'), ('Nuit')) AS expected(name)
     WHERE NOT EXISTS (SELECT 1 FROM "plan-workforce".t_shift_template s WHERE s.tenant = 'super-tenant' AND s.site_id = v_site_id AND s.name = expected.name);
@@ -83,38 +85,38 @@ SELECT nextval('"plan-aps".production_line_sequence'), 'super-tenant', line.code
        line.rate, line.target, 'DAY', 100, line.setup_class, skill.id, skill.name, line.supervisor_level, line.quality_control, true, CURRENT_TIMESTAMP, 'demo.seed', CURRENT_TIMESTAMP, 'demo.seed'
 FROM (VALUES
     ('S1-P1-STAMP', 'S1-P1', 'S1 P1 - Emboutissage', 'véhicule', 'véhicule', 100, 100, NULL, NULL, NULL, false),
-    ('S1-P1-BODY', 'S1-P1', 'S1 P1 - Carrosserie', 'véhicule', 'véhicule', 100, 100, 'V1', NULL, NULL, true),
+    ('S1-P1-BODY', 'S1-P1', 'S1 P1 - Carrosserie', 'véhicule', 'véhicule', 110, 100, 'V1', NULL, NULL, true),
     ('S1-P1-PAINT', 'S1-P1', 'S1 P1 - Peinture', 'véhicule', 'véhicule', 100, 100, NULL, 'AF-SUPERVISION', 3, false),
     ('S1-P1-MECH', 'S1-P1', 'S1 P1 - Assemblage mécanique', 'véhicule', 'véhicule', 100, 100, NULL, NULL, NULL, false),
-    ('S1-P1-ELEC', 'S1-P1', 'S1 P1 - Assemblage électrique', 'véhicule', 'véhicule', 100, 100, 'V1', NULL, NULL, false),
+    ('S1-P1-ELEC', 'S1-P1', 'S1 P1 - Assemblage électrique', 'véhicule', 'véhicule', 110, 100, 'V1', NULL, NULL, false),
     ('S1-P1-FINAL', 'S1-P1', 'S1 P1 - Montage final', 'véhicule', 'véhicule', 100, 100, NULL, 'AF-SUPERVISION', 3, false),
     ('S1-P1-QC', 'S1-P1', 'S1 P1 - Contrôle qualité', 'véhicule validé', 'véhicule', 100, 100, NULL, NULL, NULL, true),
     ('S1-P2-STAMP', 'S1-P2', 'S1 P2 - Emboutissage', 'véhicule', 'véhicule', 75, 75, NULL, NULL, NULL, false),
-    ('S1-P2-BODY', 'S1-P2', 'S1 P2 - Carrosserie', 'véhicule', 'véhicule', 75, 75, 'EV2', NULL, NULL, true),
+    ('S1-P2-BODY', 'S1-P2', 'S1 P2 - Carrosserie', 'véhicule', 'véhicule', 82, 75, 'EV2', NULL, NULL, true),
     ('S1-P2-PAINT', 'S1-P2', 'S1 P2 - Peinture', 'véhicule', 'véhicule', 75, 75, NULL, 'AF-SUPERVISION', 3, false),
     ('S1-P2-MECH', 'S1-P2', 'S1 P2 - Assemblage mécanique', 'véhicule', 'véhicule', 75, 75, NULL, NULL, NULL, false),
-    ('S1-P2-ELEC', 'S1-P2', 'S1 P2 - Assemblage électrique', 'véhicule', 'véhicule', 75, 75, 'EV2', NULL, NULL, false),
+    ('S1-P2-ELEC', 'S1-P2', 'S1 P2 - Assemblage électrique', 'véhicule', 'véhicule', 82, 75, 'EV2', NULL, NULL, false),
     ('S1-P2-FINAL', 'S1-P2', 'S1 P2 - Montage final', 'véhicule', 'véhicule', 75, 75, NULL, 'AF-SUPERVISION', 3, false),
     ('S1-P2-QC', 'S1-P2', 'S1 P2 - Contrôle qualité', 'véhicule validé', 'véhicule', 75, 75, NULL, NULL, NULL, true),
     ('S1-P3-STAMP', 'S1-P3', 'S1 P3 - Emboutissage', 'véhicule', 'véhicule', 60, 60, NULL, NULL, NULL, false),
-    ('S1-P3-BODY', 'S1-P3', 'S1 P3 - Carrosserie', 'véhicule', 'véhicule', 60, 60, 'H3', NULL, NULL, true),
+    ('S1-P3-BODY', 'S1-P3', 'S1 P3 - Carrosserie', 'véhicule', 'véhicule', 66, 60, 'H3', NULL, NULL, true),
     ('S1-P3-PAINT', 'S1-P3', 'S1 P3 - Peinture', 'véhicule', 'véhicule', 60, 60, NULL, 'AF-SUPERVISION', 3, false),
     ('S1-P3-MECH', 'S1-P3', 'S1 P3 - Assemblage mécanique', 'véhicule', 'véhicule', 60, 60, NULL, NULL, NULL, false),
-    ('S1-P3-ELEC', 'S1-P3', 'S1 P3 - Assemblage électrique', 'véhicule', 'véhicule', 60, 60, 'H3', NULL, NULL, false),
+    ('S1-P3-ELEC', 'S1-P3', 'S1 P3 - Assemblage électrique', 'véhicule', 'véhicule', 66, 60, 'H3', NULL, NULL, false),
     ('S1-P3-FINAL', 'S1-P3', 'S1 P3 - Montage final', 'véhicule', 'véhicule', 60, 60, NULL, 'AF-SUPERVISION', 3, false),
     ('S1-P3-QC', 'S1-P3', 'S1 P3 - Contrôle qualité', 'véhicule validé', 'véhicule', 60, 60, NULL, NULL, NULL, true),
     ('S1-P4-STAMP', 'S1-P4', 'S1 P4 - Emboutissage', 'véhicule', 'véhicule', 45, 45, NULL, NULL, NULL, false),
-    ('S1-P4-BODY', 'S1-P4', 'S1 P4 - Carrosserie', 'véhicule', 'véhicule', 45, 45, 'U4', NULL, NULL, true),
+    ('S1-P4-BODY', 'S1-P4', 'S1 P4 - Carrosserie', 'véhicule', 'véhicule', 50, 45, 'U4', NULL, NULL, true),
     ('S1-P4-PAINT', 'S1-P4', 'S1 P4 - Peinture', 'véhicule', 'véhicule', 45, 45, NULL, 'AF-SUPERVISION', 3, false),
     ('S1-P4-MECH', 'S1-P4', 'S1 P4 - Assemblage mécanique', 'véhicule', 'véhicule', 45, 45, NULL, NULL, NULL, false),
-    ('S1-P4-ELEC', 'S1-P4', 'S1 P4 - Assemblage électrique', 'véhicule', 'véhicule', 45, 45, 'U4', NULL, NULL, false),
+    ('S1-P4-ELEC', 'S1-P4', 'S1 P4 - Assemblage électrique', 'véhicule', 'véhicule', 50, 45, 'U4', NULL, NULL, false),
     ('S1-P4-FINAL', 'S1-P4', 'S1 P4 - Montage final', 'véhicule', 'véhicule', 45, 45, NULL, 'AF-SUPERVISION', 3, false),
     ('S1-P4-QC', 'S1-P4', 'S1 P4 - Contrôle qualité', 'véhicule validé', 'véhicule', 45, 45, NULL, NULL, NULL, true),
     ('S1-P5-STAMP', 'S1-P5', 'S1 P5 - Emboutissage', 'véhicule', 'véhicule', 30, 30, NULL, NULL, NULL, false),
-    ('S1-P5-BODY', 'S1-P5', 'S1 P5 - Carrosserie', 'véhicule', 'véhicule', 30, 30, 'S5', NULL, NULL, true),
+    ('S1-P5-BODY', 'S1-P5', 'S1 P5 - Carrosserie', 'véhicule', 'véhicule', 33, 30, 'S5', NULL, NULL, true),
     ('S1-P5-PAINT', 'S1-P5', 'S1 P5 - Peinture', 'véhicule', 'véhicule', 30, 30, NULL, 'AF-SUPERVISION', 3, false),
     ('S1-P5-MECH', 'S1-P5', 'S1 P5 - Assemblage mécanique', 'véhicule', 'véhicule', 30, 30, NULL, NULL, NULL, false),
-    ('S1-P5-ELEC', 'S1-P5', 'S1 P5 - Assemblage électrique', 'véhicule', 'véhicule', 30, 30, 'S5', NULL, NULL, false),
+    ('S1-P5-ELEC', 'S1-P5', 'S1 P5 - Assemblage électrique', 'véhicule', 'véhicule', 33, 30, 'S5', NULL, NULL, false),
     ('S1-P5-FINAL', 'S1-P5', 'S1 P5 - Montage final', 'véhicule', 'véhicule', 30, 30, NULL, 'AF-SUPERVISION', 3, false),
     ('S1-P5-QC', 'S1-P5', 'S1 P5 - Contrôle qualité', 'véhicule validé', 'véhicule', 30, 30, NULL, NULL, NULL, true)
 ) AS line(code, project_code, name, output_label, unit, rate, target, setup_class, supervisor_code, supervisor_level, quality_control)
@@ -359,9 +361,11 @@ FROM (VALUES
     ('S1-P1-ELEC', 2, 'Calibration', 'CALIB-BENCH-01', 100),
     ('S1-P1-ELEC', 3, 'Diagnostic', 'DIAG-BENCH-01', 100),
     ('S1-P1-ELEC', 4, 'Diagnostic', 'DIAG-BENCH-02', 100),
+    ('S1-P1-ELEC', 5, 'Calibration', 'CALIB-BENCH-02', 100),
     ('S1-P1-FINAL', 0, 'Montage', 'FINAL-ASSY-01', 100),
     ('S1-P1-FINAL', 1, 'Montage', 'FINAL-ASSY-02', 100),
     ('S1-P1-FINAL', 2, 'Finition', 'FINISH-01', 100),
+    ('S1-P1-FINAL', 3, 'Finition', 'FINISH-02', 100),
     ('S1-P1-QC', 0, 'Essai dynamique', 'QC-DYN-01', 100),
     ('S1-P1-QC', 1, 'Essai dynamique', 'QC-DYN-02', 100),
     ('S1-P1-QC', 2, 'Freinage', 'BRAKE-TEST-01', 100),
@@ -391,9 +395,11 @@ FROM (VALUES
     ('S1-P2-ELEC', 2, 'Calibration', 'CALIB-BENCH-01', 100),
     ('S1-P2-ELEC', 3, 'Diagnostic', 'DIAG-BENCH-01', 100),
     ('S1-P2-ELEC', 4, 'Diagnostic', 'DIAG-BENCH-02', 100),
+    ('S1-P2-ELEC', 5, 'Calibration', 'CALIB-BENCH-02', 100),
     ('S1-P2-FINAL', 0, 'Montage', 'FINAL-ASSY-01', 100),
     ('S1-P2-FINAL', 1, 'Montage', 'FINAL-ASSY-02', 100),
     ('S1-P2-FINAL', 2, 'Finition', 'FINISH-01', 100),
+    ('S1-P2-FINAL', 3, 'Finition', 'FINISH-02', 100),
     ('S1-P2-QC', 0, 'Essai dynamique', 'QC-DYN-01', 100),
     ('S1-P2-QC', 1, 'Essai dynamique', 'QC-DYN-02', 100),
     ('S1-P2-QC', 2, 'Freinage', 'BRAKE-TEST-01', 100),
@@ -425,9 +431,11 @@ FROM (VALUES
     ('S1-P3-ELEC', 2, 'Calibration', 'CALIB-BENCH-01', 100),
     ('S1-P3-ELEC', 3, 'Diagnostic', 'DIAG-BENCH-01', 100),
     ('S1-P3-ELEC', 4, 'Diagnostic', 'DIAG-BENCH-02', 100),
+    ('S1-P3-ELEC', 5, 'Calibration', 'CALIB-BENCH-02', 100),
     ('S1-P3-FINAL', 0, 'Montage', 'FINAL-ASSY-01', 100),
     ('S1-P3-FINAL', 1, 'Montage', 'FINAL-ASSY-02', 100),
     ('S1-P3-FINAL', 2, 'Finition', 'FINISH-01', 100),
+    ('S1-P3-FINAL', 3, 'Finition', 'FINISH-02', 100),
     ('S1-P3-QC', 0, 'Essai dynamique', 'QC-DYN-01', 100),
     ('S1-P3-QC', 1, 'Essai dynamique', 'QC-DYN-02', 100),
     ('S1-P3-QC', 2, 'Freinage', 'BRAKE-TEST-01', 100),
@@ -460,6 +468,7 @@ FROM (VALUES
     ('S1-P4-FINAL', 0, 'Montage', 'FINAL-ASSY-01', 100),
     ('S1-P4-FINAL', 1, 'Montage', 'FINAL-ASSY-02', 100),
     ('S1-P4-FINAL', 2, 'Finition', 'FINISH-01', 100),
+    ('S1-P4-FINAL', 3, 'Finition', 'FINISH-02', 100),
     ('S1-P4-QC', 0, 'Essai dynamique', 'QC-DYN-01', 100),
     ('S1-P4-QC', 1, 'Essai dynamique', 'QC-DYN-02', 100),
     ('S1-P4-QC', 2, 'Freinage', 'BRAKE-TEST-01', 100),
@@ -492,6 +501,7 @@ FROM (VALUES
     ('S1-P5-FINAL', 0, 'Montage', 'FINAL-ASSY-01', 100),
     ('S1-P5-FINAL', 1, 'Montage', 'FINAL-ASSY-02', 100),
     ('S1-P5-FINAL', 2, 'Finition', 'FINISH-01', 100),
+    ('S1-P5-FINAL', 3, 'Finition', 'FINISH-02', 100),
     ('S1-P5-QC', 0, 'Essai dynamique', 'QC-DYN-01', 100),
     ('S1-P5-QC', 1, 'Essai dynamique', 'QC-DYN-02', 100),
     ('S1-P5-QC', 2, 'Freinage', 'BRAKE-TEST-01', 100),
@@ -569,12 +579,12 @@ FROM (VALUES
     ('S1-M-TYRE', 'Pneumatiques', 'COMPONENT', 'pièce', 85, 6821, 620, 18600, 0),
     ('S1-M-SEAT', 'Sièges', 'COMPONENT', 'jeu', 420, 1706, 155, 4650, 0),
     ('S1-M-GLASS', 'Vitrages', 'COMPONENT', 'jeu', 310, 1706, 155, 4650, 0),
-    ('S1-M-PANEL-P1', 'Panneaux de carrosserie P1', 'COMPONENT', 'jeu', 350, 0, 0, 1500, 0),
-    ('S1-M-PANEL-P2', 'Panneaux de carrosserie P2', 'COMPONENT', 'jeu', 350, 0, 0, 1125, 0),
-    ('S1-M-PANEL-P3', 'Panneaux de carrosserie P3', 'COMPONENT', 'jeu', 350, 0, 0, 900, 0),
-    ('S1-M-PANEL-P4', 'Panneaux de carrosserie P4', 'COMPONENT', 'jeu', 350, 0, 0, 675, 0),
-    ('S1-M-PANEL-P5', 'Panneaux de carrosserie P5', 'COMPONENT', 'jeu', 350, 0, 0, 450, 0),
-    ('S1-M-ECUMOD', 'Module électronique partagé P2/P5', 'COMPONENT', 'pièce', 900, 0, 0, 1500, 0)
+    ('S1-M-PANEL-P1', 'Panneaux de carrosserie P1', 'COMPONENT', 'jeu', 350, 100, 0, 1500, 0),
+    ('S1-M-PANEL-P2', 'Panneaux de carrosserie P2', 'COMPONENT', 'jeu', 350, 75, 0, 1125, 0),
+    ('S1-M-PANEL-P3', 'Panneaux de carrosserie P3', 'COMPONENT', 'jeu', 350, 60, 0, 900, 0),
+    ('S1-M-PANEL-P4', 'Panneaux de carrosserie P4', 'COMPONENT', 'jeu', 350, 45, 0, 675, 0),
+    ('S1-M-PANEL-P5', 'Panneaux de carrosserie P5', 'COMPONENT', 'jeu', 350, 30, 0, 450, 0),
+    ('S1-M-ECUMOD', 'Module électronique partagé P2/P5', 'COMPONENT', 'pièce', 900, 30, 0, 1500, 0)
 ) AS material(code, name, kind, unit, unit_price, initial_stock, min_stock, max_stock, loss_percent)
 JOIN "plan-workforce".t_site site ON site.tenant = 'super-tenant' AND site.code = 'AUTOFACTORY'
 WHERE NOT EXISTS (
@@ -737,6 +747,18 @@ JOIN "plan-workforce".t_site site ON site.tenant = 'super-tenant' AND site.code 
 WHERE NOT EXISTS (
     SELECT 1 FROM "plan-aps".t_production_order existing WHERE existing.tenant = 'super-tenant' AND existing.site_id = site.id AND existing.reference = ord.reference
 );
+
+-- Mise à niveau d'une base déjà initialisée (sans toucher aux valeurs modifiées à la main).
+UPDATE "plan-aps".t_production_line line
+SET rate_per_shift = fix.rate, update_date = CURRENT_TIMESTAMP, updated_by = 'demo.seed'
+FROM (VALUES ('S1-P1', 110), ('S1-P2', 82), ('S1-P3', 66), ('S1-P4', 50), ('S1-P5', 33)) AS fix(project_code, rate)
+WHERE line.tenant = 'super-tenant' AND line.code IN (fix.project_code || '-BODY', fix.project_code || '-ELEC')
+  AND line.rate_per_shift = line.target_quantity;
+
+UPDATE "plan-aps".t_material material
+SET initial_stock = fix.stock, update_date = CURRENT_TIMESTAMP, updated_by = 'demo.seed'
+FROM (VALUES ('S1-M-PANEL-P1', 100), ('S1-M-PANEL-P2', 75), ('S1-M-PANEL-P3', 60), ('S1-M-PANEL-P4', 45), ('S1-M-PANEL-P5', 30), ('S1-M-ECUMOD', 30)) AS fix(code, stock)
+WHERE material.tenant = 'super-tenant' AND material.code = fix.code AND material.initial_stock = 0;
 
 SELECT project.code AS project, production_order.reference AS order_reference, production_order.quantity, production_order.due_date, production_order.priority, production_order.active
 FROM "plan-aps".t_production_order production_order
