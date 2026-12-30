@@ -18,13 +18,12 @@ logging:
   file: dms.log
 
 springdoc:
-  packagesToScan: eu.isygoit
+  packages-to-scan: eu.isygoit
   api-docs:
-    path=/api-docs:
+    path: /api-docs
   swagger-ui:
-    path=/swagger-ui-custom:
-      html:
-    operationsSorter=method:
+    path: /swagger-ui-custom.html
+    operations-sorter: method
 
 spring:
   autoconfigure:
