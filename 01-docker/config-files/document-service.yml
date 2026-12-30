@@ -70,6 +70,16 @@ app:
   dms:
     local-storage: false
     no-duplicate: true
+    presigned-url:
+      enabled: true
+      expiration-seconds: 7200
+    presigned-upload:
+      enabled: false # Enable only after the browser flow and storage-provider CORS are configured.
+      expiration-seconds: 900
+      session-expiration-seconds: 1800
+      multipart-threshold-bytes: 52428800
+      multipart-part-size-bytes: 10485760
+      max-file-size-bytes: 5368709120
   i18n:
     enabled: true
   jwt:
