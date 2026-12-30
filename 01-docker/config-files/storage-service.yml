@@ -73,6 +73,50 @@ app:
     secretKey: JwTsEcReTkEy
     deactivateOldTokens: false
 
+sms:
+  storage:
+    presigned-url:
+      default-expiration: 2h
+      maximum-expiration: 168h
+    providers:
+      gcs:
+        endpoint: https://storage.googleapis.com
+        default-region: US
+      s3:
+        endpoint: ""
+        default-region: us-east-1
+        force-path-style: true
+      amazon-s3:
+        endpoint: ""
+        default-region: us-east-1
+        force-path-style: false
+      ibm-cos:
+        endpoint: ""
+        default-region: us-south
+        force-path-style: true
+      ai-stor:
+        endpoint: ""
+        default-region: us-east-1
+        force-path-style: true
+      ceph:
+        endpoint: ""
+        default-region: us-east-1
+        force-path-style: true
+      garage:
+        endpoint: ""
+        default-region: garage
+        force-path-style: true
+      seaweed-fs:
+        endpoint: ""
+        default-region: us-east-1
+        force-path-style: true
+      azure-blob:
+        endpoint: ""
+        api-version: ""
+      azure-stack:
+        endpoint: ""
+        api-version: ""
+
 minio:
   access:
     key: admin #admin
