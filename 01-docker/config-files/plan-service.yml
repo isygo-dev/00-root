@@ -10,14 +10,14 @@ server:
 eureka:
   client:
     serviceUrl:
-      defaultZone: http://localhost:8061/eureka/
+      defaultZone: http://192.168.100.2:8061/eureka/
 
 camel:
   springboot:
     routes-include-pattern: classpath:camel/*.xml #file:camel/*.xml
   component:
     kafka:
-      brokers: ${spring.kafka.consumer.bootstrap-servers:localhost:9092}
+      brokers: ${spring.kafka.consumer.bootstrap-servers:192.168.100.2:9092}
 
 logging:
   level:
@@ -50,7 +50,7 @@ spring:
       pool:
         size: 3
   cassandra:
-    contact-points: localhost #cassandra
+    contact-points: 192.168.100.2 #cassandra
     # tables are created by Spring Data on start; never recreate (it would drop the job logs)
     schema-action: create-if-not-exists
   data:
@@ -80,7 +80,7 @@ spring:
     hibernate:
       ddl-auto: update #create #update #validate #create-drop
   datasource:
-    url: jdbc:postgresql://localhost:5432/postgres?currentSchema=plan
+    url: jdbc:postgresql://192.168.100.2:5432/postgres?currentSchema=plan
     hikari:
       # PostgreSQL does not create the currentSchema automatically; idempotent, runs on each new connection.
       connection-init-sql: 'CREATE SCHEMA IF NOT EXISTS plan'

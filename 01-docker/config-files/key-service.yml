@@ -5,7 +5,7 @@ server:
 eureka:
   client:
     serviceUrl:
-      defaultZone: http://localhost:8061/eureka/
+      defaultZone: http://192.168.100.2:8061/eureka/
 
 camel:
   springboot:
@@ -46,7 +46,7 @@ spring:
     hibernate:
       ddl-auto: update #create #update #validate #create-drop
   datasource:
-    url: jdbc:postgresql://localhost:5432/postgres?currentSchema=kms
+    url: jdbc:postgresql://192.168.100.2:5432/postgres?currentSchema=kms
 
   flyway:
     baseline-on-migrate: true

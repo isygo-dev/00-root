@@ -18,8 +18,12 @@ logging:
     file: "%d{yyyy-MM-dd HH:mm:ss} [%X{traceId:-},%X{spanId:-}] ${LOG_LEVEL_PATTERN:-%5p} %m%n"
 
 spring:
+  cloud:
+    inetutils:
+      # Windows hosts have several adapters: register the LAN one in Eureka.
+      preferred-networks: 192.168.100
   cassandra:
-    contact-points: cassandra
+    contact-points: 192.168.100.2
     keyspace-name: isygoit
     port: 9042
     local-datacenter: datacenter1
@@ -45,10 +49,10 @@ spring:
     producer:
       value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
       key-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
-      bootstrap-servers: localhost:9092
+      bootstrap-servers: 192.168.100.2:9092
     consumer:
       auto-offset-reset: earliest
-      bootstrap-servers: localhost:9092
+      bootstrap-servers: 192.168.100.2:9092
       group-id: group-id
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer

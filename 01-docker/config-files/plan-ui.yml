@@ -11,7 +11,7 @@ server:
 eureka:
   client:
     serviceUrl:
-      defaultZone: http://localhost:8061/eureka/
+      defaultZone: http://192.168.100.2:8061/eureka/
 
 # No camel block: the plan UI starter ships no camel routes (the folder file:camel/ does not exist).
 

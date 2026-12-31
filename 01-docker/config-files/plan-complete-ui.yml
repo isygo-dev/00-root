@@ -10,7 +10,7 @@ server:
 eureka:
   client:
     serviceUrl:
-      defaultZone: http://localhost:8061/eureka/
+      defaultZone: http://192.168.100.2:8061/eureka/
 
 camel:
   springboot:
@@ -54,7 +54,7 @@ spring:
     jcache:
       provider: com.hazelcast.cache.HazelcastMemberCachingProvider
   datasource:
-    url: jdbc:postgresql://localhost:5432/postgres?currentSchema=plan-complete
+    url: jdbc:postgresql://192.168.100.2:5432/postgres?currentSchema=plan-complete
   flyway:
     baseline-on-migrate: true
     baseline-version: 1.0.0

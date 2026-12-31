@@ -5,7 +5,7 @@ server:
 eureka:
   client:
     serviceUrl:
-      defaultZone: http://localhost:8061/eureka/
+      defaultZone: http://192.168.100.2:8061/eureka/
 
 camel:
   springboot:
@@ -36,7 +36,7 @@ spring:
     hibernate:
       ddl-auto: update #create #update #validate #create-drop
   datasource:
-    url: jdbc:postgresql://localhost:5432/postgres?currentSchema=sms
+    url: jdbc:postgresql://192.168.100.2:5432/postgres?currentSchema=sms
   flyway:
     baseline-on-migrate: true
     baseline-version: 1.0.0
@@ -121,6 +121,6 @@ minio:
   access:
     key: admin #admin
     secret: password #password
-  url: minio-server:9001 #http://127.0.0.1:9001
+  url: http://192.168.100.2:9000 #http://127.0.0.1:9000
   bucket:
     name: isygoit.eu
