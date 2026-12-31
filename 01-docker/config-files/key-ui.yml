@@ -78,11 +78,6 @@ spring:
       initialize-schema: always #always never
 
 app:
-  kms:
-    builder:
-      # Shared by key-service, identity-service and key-ui. Inject from the environment, never commit it.
-      # Env var : KMS_BUILDER_SERVICE_KEY=your-secret-key
-      service-key: ${KMS_BUILDER_SERVICE_KEY:}
   security:
     fail-fast: false               # true: refuse to start with a missing/default HMAC key or a weak JWT secret
     strict-perimeter: false        # true: only public/auth/internally signed routes are open, the rest needs authentication

@@ -26,11 +26,11 @@ spring:
     contact-points: 192.168.100.2
     keyspace-name: isygoit
     port: 9042
-    local-datacenter: datacenter1
+    local-datacenter: isygo-dc1
     schema-action: CREATE_IF_NOT_EXISTS
     create-keyspace: true
-    username: admin
-    password: admin
+    #username: admin
+    #password: admin
   servlet:
     multipart:
       enabled: true
@@ -42,6 +42,8 @@ spring:
     ansi:
       enabled: always
   kafka:
+    # Used by the admin client (topic creation); without it, it falls back to localhost:9092
+    bootstrap-servers: 192.168.100.2:9092
     topics:
       register-api-permission: to-ims-register-api-permission
       register-account: to-ims-register-account
@@ -99,6 +101,29 @@ management:
       probability: 1.0
 
 app:
+  security:
+    internal:
+      # Static keys, independent of KMS. One key = one API. Never commit the values.
+      # A caller and the service it calls must be started with the same value.
+      #
+      #   token-builder-key  : token builder         -> key-service, identity-service, key-ui
+      #   next-code-key      : NextCode generator    -> key-service and every service generating codes
+      #   account-claims-key : IMS account claims    -> identity-service, key-service
+      #   storage-key        : storage private API   -> storage-service, document-service
+      #
+      # IntelliJ: Run > Edit Configurations... > (your service) > Modify options > Add VM options
+      # VM options (keep only the keys the service needs, replace the sample values):
+      #   -DKMS_BUILDER_SERVICE_KEY=change-me-builder
+      #   -DKMS_NEXT_CODE_KEY=change-me-next-code
+      #   -DIMS_ACCOUNT_CLAIMS_KEY=change-me-claims
+      #   -DSMS_STORAGE_KEY=change-me-storage
+      #
+      # Or in the "Environment variables" field of the same window (names without -D):
+      #   KMS_BUILDER_SERVICE_KEY=change-me-builder;KMS_NEXT_CODE_KEY=change-me-next-code
+      token-builder-key: ${KMS_BUILDER_SERVICE_KEY:}
+      next-code-key: ${KMS_NEXT_CODE_KEY:}
+      account-claims-key: ${IMS_ACCOUNT_CLAIMS_KEY:}
+      storage-key: ${SMS_STORAGE_KEY:}
   feign:
     shouldNotFilterKey: ++SHOULD_NOT_FILTER$
   email:
